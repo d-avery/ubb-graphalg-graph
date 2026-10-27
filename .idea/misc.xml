@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CMakeWorkspace" PROJECT_DIR="$PROJECT_DIR$" />
+  <component name="ProjectInspectionProfilesVisibleTreeState">
+    <entry key="Project Default">
+      <profile-state>
+        <expanded-state>
+          <State>
+            <id>AWK</id>
+          </State>
+          <State>
+            <id>C/C++</id>
+          </State>
+          <State>
+            <id>CMake</id>
+          </State>
+          <State>
+            <id>Common Practices and Code ImprovementsC/C++</id>
+          </State>
+          <State>
+            <id>Compiler IssuesC/C++</id>
+          </State>
+          <State>
+            <id>Constraints ViolationsC/C++</id>
+          </State>
+          <State>
+            <id>Data Flow AnalysisC/C++</id>
+          </State>
+          <State>
+            <id>FormattingC/C++</id>
+          </State>
+          <State>
+            <id>General</id>
+          </State>
+          <State>
+            <id>GeneralC/C++</id>
+          </State>
+          <State>
+            <id>GeneralCMake</id>
+          </State>
+          <State>
+            <id>HTML</id>
+          </State>
+          <State>
+            <id>Incorrect spacingFormattingC/C++</id>
+          </State>
+          <State>
+            <id>Ini files</id>
+          </State>
+          <State>
+            <id>Internationalization</id>
+          </State>
+          <State>
+            <id>JSON and JSON5</id>
+          </State>
+          <State>
+            <id>Language Servers</id>
+          </State>
+          <State>
+            <id>Makefile</id>
+          </State>
+          <State>
+            <id>Markdown</id>
+          </State>
+          <State>
+            <id>MongoJS</id>
+          </State>
+          <State>
+            <id>MySQL</id>
+          </State>
+          <State>
+            <id>Oracle</id>
+          </State>
+          <State>
+            <id>PostgreSQL</id>
+          </State>
+          <State>
+            <id>Potential Code Quality IssuesC/C++</id>
+          </State>
+          <State>
+            <id>RELAX NG</id>
+          </State>
+          <State>
+            <id>Redundancies in CodeC/C++</id>
+          </State>
+          <State>
+            <id>RegExp</id>
+          </State>
+          <State>
+            <id>SQL</id>
+          </State>
+          <State>
+            <id>SQL server</id>
+          </State>
+          <State>
+            <id>Shell script</id>
+          </State>
+          <State>
+            <id>Static Analysis ToolsC/C++</id>
+          </State>
+          <State>
+            <id>Syntax StyleC/C++</id>
+          </State>
+          <State>
+            <id>TOML</id>
+          </State>
+          <State>
+            <id>Use preferred 'auto' styleSyntax StyleC/C++</id>
+          </State>
+          <State>
+            <id>Use preferred braces styleSyntax StyleC/C++</id>
+          </State>
+          <State>
+            <id>Use preferred cv-qualifiers styleSyntax StyleC/C++</id>
+          </State>
+          <State>
+            <id>Use preferred declaration styleSyntax StyleC/C++</id>
+          </State>
+          <State>
+            <id>Use preferred include directive styleSyntax StyleC/C++</id>
+          </State>
+          <State>
+            <id>Use preferred initialization styleSyntax StyleC/C++</id>
+          </State>
+          <State>
+            <id>Use preferred overriding function styleSyntax StyleC/C++</id>
+          </State>
+          <State>
+            <id>User defined</id>
+          </State>
+          <State>
+            <id>Version control</id>
+          </State>
+          <State>
+            <id>XML</id>
+          </State>
+          <State>
+            <id>XPath</id>
+          </State>
+          <State>
+            <id>XSLT</id>
+          </State>
+          <State>
+            <id>YAML</id>
+          </State>
+        </expanded-state>
+      </profile-state>
+    </entry>
+  </component>
+  <component name="WestSettings">{}</component>
+</project>
