@@ -111,31 +111,12 @@ public:
         for (auto* node : mNodesMaster) delete node;
     }
 
-    void printEdges() const {
-        for (const Edge& edge : mEdges) {
-            std::cout << edge.from->index << ' ' << edge.to->index << '\n';
-        }
-    }
-
     void buildAdjacencyList() {
         for (const Edge& edge : mEdges) {
             edge.from->adjacentNodes.push_back(edge.to);
             edge.to->adjacentNodes.push_back(edge.from);
         }
         mHasAdjacencyList = true;
-    }
-
-    void printAdjacencyList() {
-        if (!mHasAdjacencyList) buildAdjacencyList();
-
-        std::cout << "Adjacency List:\n";
-        for (const Node* node : mNodesMaster) {
-            std::cout << "Node " << node->index << " adjacent nodes:";
-            for (const Node* adjacentNode : node->adjacentNodes) {
-                std::cout << " " << adjacentNode->index;
-            }
-            std::cout << "\n";
-        }
     }
 
     void buildIncidenceMatrix() {
@@ -151,18 +132,6 @@ public:
         mHasIncidenceMatrix = true;
     }
 
-    void printIncidenceMatrix() {
-        if (!mHasIncidenceMatrix) buildIncidenceMatrix();
-
-        std::cout << "Incidence Matrix:\n";
-        for (std::size_t i{0}; i < mLargestIndex + 1; ++i) {
-            for (std::size_t j{0}; j < mEdges.size(); ++j) {
-                std::cout << mIncidenceMatrix[i][j] << " ";
-            }
-            std::cout << "\n";
-        }
-    }
-
     void buildAdjacencyMatrix() {
         std::vector newAdjacencyMatrix(mLargestIndex + 1, std::vector<int>(mLargestIndex + 1, 0));
 
@@ -174,17 +143,7 @@ public:
         mHasAdjacencyMatrix = true;
     }
 
-    void printAdjacencyMatrix() {
-        if (!mHasAdjacencyMatrix) buildAdjacencyMatrix();
 
-        std::cout << "Adjacency Matrix:\n";
-        for (std::size_t i{0}; i < mLargestIndex + 1; ++i) {
-            for (std::size_t j{0}; j < mLargestIndex + 1; ++j) {
-                std::cout << mAdjacencyMatrix[i][j] << " ";
-            }
-            std::cout << "\n";
-        }
-    }
 
     std::vector<Node*> getIsolatedNodes() { // with adjacency matrix >:((((
         if (!mHasAdjacencyMatrix) buildAdjacencyMatrix();
@@ -272,5 +231,48 @@ public:
             }
         }
         std::cout << "\n";
+    }
+
+    void printEdges() const {
+        for (const Edge& edge : mEdges) {
+            std::cout << edge.from->index << ' ' << edge.to->index << '\n';
+        }
+    }
+
+    void printAdjacencyList() {
+        if (!mHasAdjacencyList) buildAdjacencyList();
+
+        std::cout << "Adjacency List:\n";
+        for (const Node* node : mNodesMaster) {
+            std::cout << "Node " << node->index << " adjacent nodes:";
+            for (const Node* adjacentNode : node->adjacentNodes) {
+                std::cout << " " << adjacentNode->index;
+            }
+            std::cout << "\n";
+        }
+    }
+
+    void printIncidenceMatrix() {
+        if (!mHasIncidenceMatrix) buildIncidenceMatrix();
+
+        std::cout << "Incidence Matrix:\n";
+        for (std::size_t i{0}; i < mLargestIndex + 1; ++i) {
+            for (std::size_t j{0}; j < mEdges.size(); ++j) {
+                std::cout << mIncidenceMatrix[i][j] << " ";
+            }
+            std::cout << "\n";
+        }
+    }
+
+    void printAdjacencyMatrix() {
+        if (!mHasAdjacencyMatrix) buildAdjacencyMatrix();
+
+        std::cout << "Adjacency Matrix:\n";
+        for (std::size_t i{0}; i < mLargestIndex + 1; ++i) {
+            for (std::size_t j{0}; j < mLargestIndex + 1; ++j) {
+                std::cout << mAdjacencyMatrix[i][j] << " ";
+            }
+            std::cout << "\n";
+        }
     }
 };
