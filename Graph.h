@@ -9,13 +9,18 @@ Graph.h
 #include <iostream>
 #include <fstream>
 #include <queue>
+#include <deque>
+#include <algorithm>
 #include <unordered_map>
 #include <stdexcept>
 
 class Graph {
+    struct Edge;
+
     struct Node {
         std::size_t index{};
-        std::vector<Node*> adjacentNodes{};
+        std::vector<Edge*> outEdges{};
+        std::vector<Edge*> inEdges{};
         Node(std::size_t index) : index{index} {}
     };
 
@@ -24,29 +29,24 @@ class Graph {
         Node* to{nullptr};
         std::size_t index{};
         int weight{1};
-        //int direction{0};
-        std::vector<bool> incidence{};
 
-        Edge(Node* from, Node* to) : from{from}, to{to} {
-            static std::size_t currIndex{0};
-            index = currIndex++;
-        }
+        Edge(Node* from, Node* to, std::size_t index) : from{from}, to{to}, index{index} {}
     };
 
     bool isDirected{false};
     size_t mLargestIndex{0};
-    std::vector<Node*> mNodesMaster{};
-    std::vector<Edge> mEdges{};
+    std::deque<Node> mNodesMaster{};
+    std::deque<Edge> mEdgesMaster{};
     std::unordered_map<std::size_t, Node*> mNodeLookup{};
 
     // adjacency lists are contained in nodes
-    bool mHasAdjacencyList{false};
+    mutable bool mHasAdjacencyList{false};
 
-    std::vector<std::vector<int>> mIncidenceMatrix{};
-    bool mHasIncidenceMatrix{false};
+    mutable std::vector<std::vector<int>> mIncidenceMatrix{};
+    mutable bool mHasIncidenceMatrix{false};
 
-    std::vector<std::vector<int>> mAdjacencyMatrix{};
-    bool mHasAdjacencyMatrix{false};
+    mutable std::vector<std::vector<int>> mAdjacencyMatrix{};
+    mutable bool mHasAdjacencyMatrix{false};
 
     Node* getNode(std::size_t index) {
         auto it{mNodeLookup.find(index)};
@@ -57,20 +57,48 @@ class Graph {
     Node* addNode(std::size_t index) {
         if (Node* existingNode = getNode(index)) return existingNode;
 
-        Node* newNode = new Node{index};
-        mNodesMaster.push_back(newNode);
-        mNodeLookup[index] = newNode;
+        mNodesMaster.emplace_back(index);
+        mNodeLookup[index] = &mNodesMaster.back();
 
-        return newNode;
+        return &mNodesMaster.back();
+    }
+
+    void buildIncidenceMatrix() const {
+        if (mHasIncidenceMatrix) return;
+
+        std::vector newIncidenceMatrix(mLargestIndex + 1, std::vector<int>(mEdgesMaster.size(), 0));
+
+        for (const Edge& edge : mEdgesMaster) {
+            newIncidenceMatrix.at(edge.from->index).at(edge.index) = isDirected ? -1 : 2;
+            newIncidenceMatrix.at(edge.to->index).at(edge.index) = isDirected ? 1 : 2;
+        }
+
+        mIncidenceMatrix = newIncidenceMatrix;
+        mHasIncidenceMatrix = true;
+    }
+
+    void buildAdjacencyMatrix() const {
+        if (mHasAdjacencyMatrix) return;
+
+        std::vector newAdjacencyMatrix(mLargestIndex + 1, std::vector<int>(mLargestIndex + 1, 0));
+
+        for (const Edge& edge : mEdgesMaster) {
+            newAdjacencyMatrix[edge.from->index][edge.to->index] = edge.weight;
+            if (!isDirected) newAdjacencyMatrix[edge.to->index][edge.from->index] = edge.weight;
+        }
+
+        mAdjacencyMatrix = newAdjacencyMatrix;
+        mHasAdjacencyMatrix = true;
     }
 
     static void dfsHelper(const Node* node, std::vector<bool>& visited) {
         visited[node->index] = true;
         std::cout << node->index << " ";
 
-        for (Node* adjacentNode : node->adjacentNodes) {
-            if (!visited[adjacentNode->index]) {
-                dfsHelper(adjacentNode, visited);
+        for (Edge* outEdge : node->outEdges) {
+            Node* nextNode{outEdge->from == node ? outEdge->to : outEdge->from};
+            if (!visited[nextNode->index]) {
+                dfsHelper(nextNode, visited);
             }
         }
     }
@@ -82,7 +110,7 @@ class Graph {
 
         std::size_t degree{0};
 
-        for (std::size_t j{0}; j < mEdges.size(); ++j) {
+        for (std::size_t j{0}; j < mEdgesMaster.size(); ++j) {
             if (mIncidenceMatrix[index][j] == mode) ++degree;
         }
 
@@ -96,7 +124,15 @@ public:
         while (fin >> indexA >> indexB) {
             Node* a{addNode(indexA)};
             Node* b{addNode(indexB)};
-            mEdges.emplace_back(a, b);
+            mEdgesMaster.emplace_back(a, b, mEdgesMaster.size());
+
+            // WIP edge-based "adjacency list"
+            a->outEdges.push_back(&mEdgesMaster.back());
+            b->inEdges.push_back(&mEdgesMaster.back());
+            if (!directed && a != b) {
+                b->outEdges.push_back(&mEdgesMaster.back());
+                a->inEdges.push_back(&mEdgesMaster.back());
+            }
 
             mLargestIndex = std::max(mLargestIndex, indexA);
             mLargestIndex = std::max(mLargestIndex, indexB);
@@ -105,47 +141,15 @@ public:
         for (std::size_t i{0}; i < mLargestIndex; ++i) {
             if (!getNode(i)) addNode(i);
         }
-    }
 
-    ~Graph() {
-        for (auto* node : mNodesMaster) delete node;
-    }
-
-    void buildAdjacencyList() {
-        for (const Edge& edge : mEdges) {
-            edge.from->adjacentNodes.push_back(edge.to);
-            edge.to->adjacentNodes.push_back(edge.from);
-        }
         mHasAdjacencyList = true;
     }
 
-    void buildIncidenceMatrix() {
-        std::vector newIncidenceMatrix(mLargestIndex + 1, std::vector<int>(mEdges.size(), 0));
+    Graph(const Graph&) = delete;
+    Graph& operator=(const Graph&) = delete;
 
-        for (const Edge& edge : mEdges) {
-            newIncidenceMatrix.at(edge.from->index).at(edge.index) = isDirected ? -1 : 2;
-            newIncidenceMatrix.at(edge.to->index).at(edge.index) = isDirected ? 1 : 2;
-        }
-
-        mIncidenceMatrix = newIncidenceMatrix;
-
-        mHasIncidenceMatrix = true;
-    }
-
-    void buildAdjacencyMatrix() {
-        std::vector newAdjacencyMatrix(mLargestIndex + 1, std::vector<int>(mLargestIndex + 1, 0));
-
-        for (const Edge& edge : mEdges) {
-            newAdjacencyMatrix[edge.from->index][edge.to->index] = edge.weight;
-        }
-
-        mAdjacencyMatrix = newAdjacencyMatrix;
-        mHasAdjacencyMatrix = true;
-    }
-
-
-
-    std::vector<Node*> getIsolatedNodes() { // with adjacency matrix >:((((
+    std::vector<Node*> getIsolatedNodes() {
+        // with adjacency matrix >:((((
         if (!mHasAdjacencyMatrix) buildAdjacencyMatrix();
 
         std::vector<Node*> isolatedNodes;
@@ -153,7 +157,7 @@ public:
         for (std::size_t i{0}; i < mLargestIndex + 1; ++i) {
             bool connectedNode{false};
             for (std::size_t j{0}; j < mLargestIndex + 1; ++j) {
-                if (mAdjacencyMatrix[i][j]) {
+                if (mAdjacencyMatrix[i][j] || mAdjacencyMatrix[j][i]) {
                     connectedNode = true;
                 }
             }
@@ -170,7 +174,7 @@ public:
 
         for (std::size_t i{0}; i < mLargestIndex + 1; ++i) {
             std::size_t connectedEdges{0};
-            for (std::size_t j{0}; j < mEdges.size(); ++j) {
+            for (std::size_t j{0}; j < mEdgesMaster.size(); ++j) {
                 if (mIncidenceMatrix[i][j]) ++connectedEdges;
             }
             if (connectedEdges == 1) endpoints.push_back(getNode(i));
@@ -195,8 +199,6 @@ public:
         Node* startNode{getNode(startIndex)};
         if (!startNode) return;
 
-        if (!mHasAdjacencyList) buildAdjacencyList();
-
         std::vector<bool> visited(mLargestIndex + 1, false);
 
         std::cout << "DFS traversal from node " << startIndex << ":\n";
@@ -207,8 +209,6 @@ public:
     void bfs(std::size_t startIndex) {
         Node* startNode{getNode(startIndex)};
         if (!startNode) return;
-
-        if (!mHasAdjacencyList) buildAdjacencyList();
 
         std::vector<bool> visited(mLargestIndex + 1, false);
         std::queue<Node*> q;
@@ -223,10 +223,11 @@ public:
 
             std::cout << current->index << " ";
 
-            for (Node* adjacentNode : current->adjacentNodes) {
-                if (!visited[adjacentNode->index]) {
-                    visited[adjacentNode->index] = true;
-                    q.push(adjacentNode);
+            for (Edge* outEdge : current->outEdges) {
+                Node* nextNode{outEdge->from == current ? outEdge->to : outEdge->from};
+                if (!visited[nextNode->index]) {
+                    visited[nextNode->index] = true;
+                    q.push(nextNode);
                 }
             }
         }
@@ -234,37 +235,38 @@ public:
     }
 
     void printEdges() const {
-        for (const Edge& edge : mEdges) {
+        for (const Edge& edge : mEdgesMaster) {
             std::cout << edge.from->index << ' ' << edge.to->index << '\n';
         }
     }
 
-    void printAdjacencyList() {
-        if (!mHasAdjacencyList) buildAdjacencyList();
-
+    void printAdjacencyList() const {
         std::cout << "Adjacency List:\n";
-        for (const Node* node : mNodesMaster) {
-            std::cout << "Node " << node->index << " adjacent nodes:";
-            for (const Node* adjacentNode : node->adjacentNodes) {
-                std::cout << " " << adjacentNode->index;
+        for (const Node& node : mNodesMaster) {
+            std::cout << "Node " << node.index << " adjacent nodes:";
+
+            for (Edge* outEdge : node.outEdges) {
+                Node* outNode{outEdge->from == &node ? outEdge->to : outEdge->from};
+                std::cout << " " << outNode->index;
             }
+
             std::cout << "\n";
         }
     }
 
-    void printIncidenceMatrix() {
+    void printIncidenceMatrix() const {
         if (!mHasIncidenceMatrix) buildIncidenceMatrix();
 
         std::cout << "Incidence Matrix:\n";
         for (std::size_t i{0}; i < mLargestIndex + 1; ++i) {
-            for (std::size_t j{0}; j < mEdges.size(); ++j) {
+            for (std::size_t j{0}; j < mEdgesMaster.size(); ++j) {
                 std::cout << mIncidenceMatrix[i][j] << " ";
             }
             std::cout << "\n";
         }
     }
 
-    void printAdjacencyMatrix() {
+    void printAdjacencyMatrix() const {
         if (!mHasAdjacencyMatrix) buildAdjacencyMatrix();
 
         std::cout << "Adjacency Matrix:\n";

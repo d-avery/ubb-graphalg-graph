@@ -12,7 +12,7 @@ int main() {
     Graph testGraph{"/home/david/Documents/UBB/Y2S1/GraphAlg/Lab1/test"s, true};
 
     testGraph.printEdges();
-    testGraph.printAdjacencyList();
+    //testGraph.printAdjacencyList();
     testGraph.printIncidenceMatrix();
     testGraph.printAdjacencyMatrix();
     auto isolatedNodes = testGraph.getIsolatedNodes();
