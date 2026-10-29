@@ -33,8 +33,15 @@ class Graph {
         Edge(Node* from, Node* to, std::size_t index) : from{from}, to{to}, index{index} {}
     };
 
+    enum Connection {
+        DISCONNECTED = 0,
+        OUT = -1,
+        IN = 1,
+        MUTUAL = 2
+    };
+
     bool isDirected{false};
-    size_t mLargestIndex{0};
+    size_t mLargestNodeIndex{0};
     std::deque<Node> mNodesMaster{};
     std::deque<Edge> mEdgesMaster{};
     std::unordered_map<std::size_t, Node*> mNodeLookup{};
@@ -43,7 +50,7 @@ class Graph {
     // so it works with directed graphs and allows for easy edge data member access!!!
     // no need for mHasAdjacencyList, it is built in the constructor. if THAT fails we've got bigger problems
 
-    mutable std::vector<std::vector<int>> mIncidenceMatrix{};
+    mutable std::vector<std::vector<Connection>> mIncidenceMatrix{};
     mutable bool mHasIncidenceMatrix{false};
 
     mutable std::vector<std::vector<int>> mAdjacencyMatrix{};
@@ -73,28 +80,26 @@ class Graph {
     void buildIncidenceMatrix() const {
         if (mHasIncidenceMatrix) return;
 
-        std::vector newIncidenceMatrix(mLargestIndex + 1, std::vector<int>(mEdgesMaster.size(), 0));
+        mIncidenceMatrix.resize(mLargestNodeIndex + 1, std::vector(mEdgesMaster.size(), DISCONNECTED));
 
         for (const Edge& edge : mEdgesMaster) {
-            newIncidenceMatrix.at(edge.from->index).at(edge.index) = isDirected ? -1 : 2;
-            newIncidenceMatrix.at(edge.to->index).at(edge.index) = isDirected ? 1 : 2;
+            mIncidenceMatrix.at(edge.from->index).at(edge.index) = isDirected ? OUT : MUTUAL;
+            mIncidenceMatrix.at(edge.to->index).at(edge.index) = isDirected ? IN : MUTUAL;
         }
 
-        mIncidenceMatrix = newIncidenceMatrix;
         mHasIncidenceMatrix = true;
     }
 
     void buildAdjacencyMatrix() const {
         if (mHasAdjacencyMatrix) return;
 
-        std::vector newAdjacencyMatrix(mLargestIndex + 1, std::vector<int>(mLargestIndex + 1, 0));
+        mAdjacencyMatrix.resize(mLargestNodeIndex + 1, std::vector(mLargestNodeIndex + 1, 0));
 
         for (const Edge& edge : mEdgesMaster) {
-            newAdjacencyMatrix[edge.from->index][edge.to->index] = edge.weight;
-            if (!isDirected) newAdjacencyMatrix[edge.to->index][edge.from->index] = edge.weight;
+            mAdjacencyMatrix.at(edge.from->index).at(edge.to->index) = edge.weight;
+            if (!isDirected) mAdjacencyMatrix.at(edge.to->index).at(edge.from->index) = edge.weight;
         }
 
-        mAdjacencyMatrix = newAdjacencyMatrix;
         mHasAdjacencyMatrix = true;
     }
 
@@ -110,15 +115,15 @@ class Graph {
         }
     }
 
-    std::size_t getDegreeHelper(std::size_t index, int mode) const {
-        if (mode == 2 && isDirected) throw std::domain_error("graph is directed, use getInDegree() or getOutDegree()");
-        if (mode != 2 && !isDirected) throw std::domain_error("graph is undirected, use getDegree()");
+    std::size_t getDegreeHelper(std::size_t index, Connection mode) const {
+        if (mode == MUTUAL && isDirected) throw std::domain_error("graph is directed, use getInDegree() or getOutDegree()");
+        if (mode != MUTUAL && !isDirected) throw std::domain_error("graph is undirected, use getDegree()");
         if (!mHasIncidenceMatrix) buildIncidenceMatrix();
 
         std::size_t degree{0};
 
         for (std::size_t j{0}; j < mEdgesMaster.size(); ++j) {
-            if (mIncidenceMatrix[index][j] == mode) ++degree;
+            if (mIncidenceMatrix.at(index).at(j) == mode) ++degree;
         }
 
         return degree;
@@ -141,11 +146,11 @@ public:
                 a->inEdges.push_back(&mEdgesMaster.back());
             }
 
-            mLargestIndex = std::max(mLargestIndex, indexA);
-            mLargestIndex = std::max(mLargestIndex, indexB);
+            mLargestNodeIndex = std::max(mLargestNodeIndex, indexA);
+            mLargestNodeIndex = std::max(mLargestNodeIndex, indexB);
         }
 
-        for (std::size_t i{0}; i < mLargestIndex; ++i) {
+        for (std::size_t i{0}; i < mLargestNodeIndex; ++i) {
             if (!getNode(i)) addNode(i);
         }
     }
@@ -159,9 +164,9 @@ public:
 
         std::vector<const Node*> isolatedNodes;
 
-        for (std::size_t i{0}; i < mLargestIndex + 1; ++i) {
+        for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
             bool connectedNode{false};
-            for (std::size_t j{0}; j < mLargestIndex + 1; ++j) {
+            for (std::size_t j{0}; j < mLargestNodeIndex + 1; ++j) {
                 if (mAdjacencyMatrix[i][j] || mAdjacencyMatrix[j][i]) {
                     connectedNode = true;
                 }
@@ -177,10 +182,10 @@ public:
 
         std::vector<const Node*> endpoints;
 
-        for (std::size_t i{0}; i < mLargestIndex + 1; ++i) {
+        for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
             std::size_t connectedEdges{0};
             for (std::size_t j{0}; j < mEdgesMaster.size(); ++j) {
-                if (mIncidenceMatrix[i][j]) ++connectedEdges;
+                if (mIncidenceMatrix[i][j] != DISCONNECTED) ++connectedEdges;
             }
             if (connectedEdges == 1) endpoints.push_back(getNode(i));
         }
@@ -189,22 +194,22 @@ public:
     }
 
     std::size_t getDegree(std::size_t index) const {
-        return getDegreeHelper(index, 2);
+        return getDegreeHelper(index, MUTUAL);
     }
 
     std::size_t getInDegree(std::size_t index) const {
-        return getDegreeHelper(index, 1);
+        return getDegreeHelper(index, IN);
     }
 
     std::size_t getOutDegree(std::size_t index) const {
-        return getDegreeHelper(index, -1);
+        return getDegreeHelper(index, OUT);
     }
 
     void dfs(std::size_t startIndex) const {
         const Node* startNode{getNode(startIndex)};
         if (!startNode) return;
 
-        std::vector<bool> visited(mLargestIndex + 1, false);
+        std::vector<bool> visited(mLargestNodeIndex + 1, false);
 
         std::cout << "DFS traversal from node " << startIndex << ":\n";
         dfsHelper(startNode, visited);
@@ -215,7 +220,7 @@ public:
         const Node* startNode{getNode(startIndex)};
         if (!startNode) return;
 
-        std::vector<bool> visited(mLargestIndex + 1, false);
+        std::vector<bool> visited(mLargestNodeIndex + 1, false);
         std::queue<const Node*> q;
 
         visited[startNode->index] = true;
@@ -263,7 +268,7 @@ public:
         buildIncidenceMatrix();
 
         std::cout << "Incidence Matrix:\n";
-        for (std::size_t i{0}; i < mLargestIndex + 1; ++i) {
+        for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
             for (std::size_t j{0}; j < mEdgesMaster.size(); ++j) {
                 std::cout << mIncidenceMatrix[i][j] << " ";
             }
@@ -275,8 +280,8 @@ public:
         buildAdjacencyMatrix();
 
         std::cout << "Adjacency Matrix:\n";
-        for (std::size_t i{0}; i < mLargestIndex + 1; ++i) {
-            for (std::size_t j{0}; j < mLargestIndex + 1; ++j) {
+        for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
+            for (std::size_t j{0}; j < mLargestNodeIndex + 1; ++j) {
                 std::cout << mAdjacencyMatrix[i][j] << " ";
             }
             std::cout << "\n";
