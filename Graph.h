@@ -31,6 +31,12 @@ class Graph {
         int weight{1};
 
         Edge(Node* from, Node* to, std::size_t index) : from{from}, to{to}, index{index} {}
+
+        Node* other(const Node* node) const {
+            if (node == from) return to;
+            if (node == to) return from;
+            throw std::logic_error("this edge does not link this node");
+        }
     };
 
     enum Connection {
@@ -108,7 +114,7 @@ class Graph {
         std::cout << node->index << " ";
 
         for (Edge* outEdge : node->outEdges) {
-            Node* nextNode{outEdge->from == node ? outEdge->to : outEdge->from};
+            Node* nextNode{outEdge->other(node)};
             if (!visited[nextNode->index]) {
                 dfsHelper(nextNode, visited);
             }
@@ -158,11 +164,11 @@ public:
     Graph(const Graph&) = delete;
     Graph& operator=(const Graph&) = delete;
 
-    std::vector<const Node*> getIsolatedNodes() const {
+    std::vector<std::size_t> getIsolatedNodes() const {
         // with adjacency matrix >:((((
         if (!mHasAdjacencyMatrix) buildAdjacencyMatrix();
 
-        std::vector<const Node*> isolatedNodes;
+        std::vector<std::size_t> isolatedNodes;
 
         for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
             bool connectedNode{false};
@@ -171,23 +177,23 @@ public:
                     connectedNode = true;
                 }
             }
-            if (!connectedNode) isolatedNodes.push_back(getNode(i));
+            if (!connectedNode) isolatedNodes.push_back(i);
         }
 
         return isolatedNodes;
     }
 
-    std::vector<const Node*> getEndpoints() const {
+    std::vector<std::size_t> getEndpoints() const {
         if (!mHasIncidenceMatrix) buildIncidenceMatrix();
 
-        std::vector<const Node*> endpoints;
+        std::vector<std::size_t> endpoints;
 
         for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
             std::size_t connectedEdges{0};
             for (std::size_t j{0}; j < mEdgesMaster.size(); ++j) {
                 if (mIncidenceMatrix[i][j] != DISCONNECTED) ++connectedEdges;
             }
-            if (connectedEdges == 1) endpoints.push_back(getNode(i));
+            if (connectedEdges == 1) endpoints.push_back(i);
         }
 
         return endpoints;
