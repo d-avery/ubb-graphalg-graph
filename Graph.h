@@ -14,8 +14,10 @@ Graph.h
 #include <unordered_map>
 #include <stdexcept>
 #include <cassert>
+#include <limits>
 
 class Graph {
+    static constexpr auto DISTANCE_SENTINEL = std::numeric_limits<std::size_t>::max();
     struct Edge;
 
     struct Node {
@@ -39,7 +41,7 @@ class Graph {
         }
     };
 
-    enum Connection {
+    enum class Connection : int {
         Disconnected = 0,
         Out = -1,
         In = 1,
@@ -86,11 +88,11 @@ class Graph {
     void buildIncidenceMatrix() const {
         if (mHasIncidenceMatrix) return;
 
-        mIncidenceMatrix.assign(mLargestNodeIndex + 1, std::vector(mEdgesMaster.size(), Disconnected));
+        mIncidenceMatrix.assign(mLargestNodeIndex + 1, std::vector(mEdgesMaster.size(), Connection::Disconnected));
 
         for (const Edge& edge : mEdgesMaster) {
-            mIncidenceMatrix.at(edge.from->index).at(edge.index) = isDirected ? Out : Mutual;
-            mIncidenceMatrix.at(edge.to->index).at(edge.index) = isDirected ? In : Mutual;
+            mIncidenceMatrix.at(edge.from->index).at(edge.index) = isDirected ? Connection::Out : Connection::Mutual;
+            mIncidenceMatrix.at(edge.to->index).at(edge.index) = isDirected ? Connection::In : Connection::Mutual;
         }
 
         mHasIncidenceMatrix = true;
@@ -121,10 +123,40 @@ class Graph {
         }
     }
 
+    // k = 0: return bfs traversal of full graph from startIndex
+    // k > 0: return k-th order neighbors from startIndex
+    std::vector<std::size_t> bfsHelper(std::size_t startIndex, std::size_t k = 0) const {
+        const Node* startNode{getNode(startIndex)};
+        if (!startNode) return {};
+
+        std::vector dist(mLargestNodeIndex + 1, DISTANCE_SENTINEL);
+        dist[startNode->index] = 0;
+        std::queue<const Node*> q;
+
+        q.push(startNode);
+
+        std::vector<std::size_t> result;
+        if (k == 0) result.push_back(startIndex);
+        while (!q.empty()) {
+            const Node* current{q.front()};
+            q.pop();
+            if (k != 0 && dist[current->index] >= k) break;
+
+            for (Edge* outEdge : current->outEdges) {
+                Node* nextNode{outEdge->other(current)};
+                if (dist[nextNode->index] == DISTANCE_SENTINEL) {
+                    dist[nextNode->index] = dist[current->index] + 1;
+                    q.push(nextNode);
+                    if (k == 0 || dist[nextNode->index] == k) result.push_back(nextNode->index);
+                }
+            }
+        }
+        return result;
+    }
+
     std::size_t getDegreeHelper(std::size_t index, Connection mode) const {
-        if (mode == Mutual && isDirected) throw std::domain_error("graph is directed, use getInDegree() or getOutDegree()");
-        if (mode != Mutual && !isDirected) throw std::domain_error("graph is undirected, use getDegree()");
-        if (!mHasIncidenceMatrix) buildIncidenceMatrix();
+        if (mode == Connection::Mutual && isDirected) throw std::domain_error("graph is directed, use getInDegree() or getOutDegree()");
+        if (mode != Connection::Mutual && !isDirected) throw std::domain_error("graph is undirected, use getDegree()");
 
         std::size_t degree{0};
 
@@ -138,6 +170,7 @@ class Graph {
 public:
     Graph(const std::string& filename, bool directed) : isDirected{directed} {
         std::ifstream fin{filename};
+        if (!fin) throw std::runtime_error("can't open " + filename);
         std::size_t indexA, indexB;
         while (fin >> indexA >> indexB) {
             Node* a{addNode(indexA)};
@@ -166,8 +199,6 @@ public:
 
     std::vector<std::size_t> getIsolatedNodes() const {
         // with adjacency matrix >:((((
-        if (!mHasAdjacencyMatrix) buildAdjacencyMatrix();
-
         std::vector<std::size_t> isolatedNodes;
 
         for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
@@ -184,14 +215,12 @@ public:
     }
 
     std::vector<std::size_t> getEndpoints() const {
-        if (!mHasIncidenceMatrix) buildIncidenceMatrix();
-
         std::vector<std::size_t> endpoints;
 
         for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
             std::size_t connectedEdges{0};
             for (std::size_t j{0}; j < mEdgesMaster.size(); ++j) {
-                if (mIncidenceMatrix[i][j] != Disconnected) ++connectedEdges;
+                if (mIncidenceMatrix[i][j] != Connection::Disconnected) ++connectedEdges;
             }
             if (connectedEdges == 1) endpoints.push_back(i);
         }
@@ -200,15 +229,15 @@ public:
     }
 
     std::size_t getDegree(std::size_t index) const {
-        return getDegreeHelper(index, Mutual);
+        return getDegreeHelper(index, Connection::Mutual);
     }
 
     std::size_t getInDegree(std::size_t index) const {
-        return getDegreeHelper(index, In);
+        return getDegreeHelper(index, Connection::In);
     }
 
     std::size_t getOutDegree(std::size_t index) const {
-        return getDegreeHelper(index, Out);
+        return getDegreeHelper(index, Connection::Out);
     }
 
     void dfs(std::size_t startIndex) const {
@@ -222,35 +251,13 @@ public:
         std::cout << "\n";
     }
 
-    // WIP (now on laptop)
-    std::vector<std::size_t> bfs(std::size_t startIndex, std::size_t k = 0) const {
-        const Node* startNode{getNode(startIndex)};
-        if (!startNode) return {};
+    std::vector<size_t> getBFS(std::size_t startIndex) const {
+        return bfsHelper(startIndex);
+    }
 
-        std::vector visited(mLargestNodeIndex + 1, false);
-        std::queue<const Node*> q;
-
-        visited[startNode->index] = true;
-        q.push(startNode);
-
-        std::vector<std::size_t> result;
-        std::size_t order{1};
-        while (!q.empty()) {
-            const Node* current{q.front()};
-            q.pop();
-
-            for (Edge* outEdge : current->outEdges) {
-                Node* nextNode{outEdge->other(current)};
-                if (!visited[nextNode->index]) {
-                    visited[nextNode->index] = true;
-                    q.push(nextNode);
-                    if (k <= 0 || order == k) result.push_back(nextNode->index);
-                }
-            }
-
-            ++order;
-        }
-        return result;
+    std::vector<size_t> getKthOrderNeighbors(std::size_t startIndex, std::size_t k) const {
+        if (k == 0) return getNode(startIndex) ? std::vector{startIndex} : std::vector<std::size_t>();
+        return bfsHelper(startIndex, k);
     }
 
     void printEdges() const {
@@ -279,7 +286,8 @@ public:
         std::cout << "Incidence Matrix:\n";
         for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
             for (std::size_t j{0}; j < mEdgesMaster.size(); ++j) {
-                std::cout << mIncidenceMatrix[i][j] << " ";
+                auto c{mIncidenceMatrix[i][j]};
+                std::cout << (c == Connection::Mutual ? 1 : static_cast<int>(c)) << " ";
             }
             std::cout << "\n";
         }
