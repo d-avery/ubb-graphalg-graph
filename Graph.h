@@ -222,7 +222,7 @@ public:
         std::cout << "\n";
     }
 
-    // WIP (This shit sucks)
+    // WIP (now on laptop)
     std::vector<std::size_t> bfs(std::size_t startIndex, std::size_t k = 0) const {
         const Node* startNode{getNode(startIndex)};
         if (!startNode) return {};
