@@ -19,8 +19,5 @@ int main() {
     auto endpoints = testGraph.getEndpoints();
     auto twoDegree = testGraph.getOutDegree(2);
 
-    testGraph.dfs(0);
-
-    testGraph.bfs(0);
     return 0;
 }

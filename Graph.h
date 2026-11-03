@@ -49,7 +49,7 @@ class Graph {
     };
 
     bool isDirected{false};
-    size_t mLargestNodeIndex{0};
+    std::size_t mLargestNodeIndex{0};
     std::deque<Node> mNodesMaster{};
     std::deque<Edge> mEdgesMaster{};
     std::unordered_map<std::size_t, Node*> mNodeLookup{};
@@ -111,14 +111,28 @@ class Graph {
         mHasAdjacencyMatrix = true;
     }
 
-    static void dfsHelper(const Node* node, std::vector<bool>& visited) {
+    static void dfsHelper(const Node* node, std::vector<bool>& visited, std::vector<std::size_t>& dfsOrder) {
         visited[node->index] = true;
-        std::cout << node->index << " ";
-
+        dfsOrder.push_back(node->index);
         for (Edge* outEdge : node->outEdges) {
             Node* nextNode{outEdge->other(node)};
             if (!visited[nextNode->index]) {
-                dfsHelper(nextNode, visited);
+                dfsHelper(nextNode, visited, dfsOrder);
+            }
+        }
+    }
+
+    // direction-ignoring DFS traversal for checking connectivity (weak connectivity for directed graphs)
+    static void dfsWeakHelper(const Node* node, std::vector<bool>& visited, std::vector<std::size_t>& dfsWeakOrder) {
+        visited[node->index] = true;
+        dfsWeakOrder.push_back(node->index);
+
+        for (auto* list : {&node->inEdges, &node->outEdges}) {
+            for (Edge* edge : *list) {
+                Node* nextNode{edge->other(node)};
+                if (!visited[nextNode->index]) {
+                    dfsWeakHelper(nextNode, visited, dfsWeakOrder);
+                }
             }
         }
     }
@@ -157,6 +171,7 @@ class Graph {
     std::size_t getDegreeHelper(std::size_t index, Connection mode) const {
         if (mode == Connection::Mutual && isDirected) throw std::domain_error("graph is directed, use getInDegree() or getOutDegree()");
         if (mode != Connection::Mutual && !isDirected) throw std::domain_error("graph is undirected, use getDegree()");
+        buildIncidenceMatrix();
 
         std::size_t degree{0};
 
@@ -189,6 +204,8 @@ public:
             mLargestNodeIndex = std::max(mLargestNodeIndex, indexB);
         }
 
+        if (mEdgesMaster.empty()) throw std::runtime_error("no edges read");
+
         for (std::size_t i{0}; i < mLargestNodeIndex; ++i) {
             addNode(i);
         }
@@ -199,6 +216,7 @@ public:
 
     std::vector<std::size_t> getIsolatedNodes() const {
         // with adjacency matrix >:((((
+        buildAdjacencyMatrix();
         std::vector<std::size_t> isolatedNodes;
 
         for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
@@ -215,6 +233,7 @@ public:
     }
 
     std::vector<std::size_t> getEndpoints() const {
+        buildIncidenceMatrix();
         std::vector<std::size_t> endpoints;
 
         for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
@@ -240,22 +259,30 @@ public:
         return getDegreeHelper(index, Connection::Out);
     }
 
-    void dfs(std::size_t startIndex) const {
+    std::vector<std::size_t> getDFS(std::size_t startIndex) const {
         const Node* startNode{getNode(startIndex)};
-        if (!startNode) return;
+        if (!startNode) return {};
 
         std::vector<bool> visited(mLargestNodeIndex + 1, false);
+        std::vector<std::size_t> dfsOrder;
+        dfsHelper(startNode, visited, dfsOrder);
 
-        std::cout << "DFS traversal from node " << startIndex << ":\n";
-        dfsHelper(startNode, visited);
-        std::cout << "\n";
+        return dfsOrder;
     }
 
-    std::vector<size_t> getBFS(std::size_t startIndex) const {
+    // if graph is directed, checks weak connectivity
+    bool isConnected() const {
+        std::vector<bool> visited(mLargestNodeIndex + 1, false);
+        std::vector<std::size_t> dfsWeakOrder;
+        dfsWeakHelper(getNode(0), visited, dfsWeakOrder);
+        return dfsWeakOrder.size() == mNodesMaster.size();
+    }
+
+    std::vector<std::size_t> getBFS(std::size_t startIndex) const {
         return bfsHelper(startIndex);
     }
 
-    std::vector<size_t> getKthOrderNeighbors(std::size_t startIndex, std::size_t k) const {
+    std::vector<std::size_t> getKthOrderNeighbors(std::size_t startIndex, std::size_t k) const {
         if (k == 0) return getNode(startIndex) ? std::vector{startIndex} : std::vector<std::size_t>();
         return bfsHelper(startIndex, k);
     }
