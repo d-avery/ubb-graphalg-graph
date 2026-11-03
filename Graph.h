@@ -48,6 +48,12 @@ class Graph {
         Mutual = 2
     };
 
+    enum class Mark {
+        Unvisited,
+        InProgress,
+        Done
+    };
+
     bool isDirected{false};
     std::size_t mLargestNodeIndex{0};
     std::deque<Node> mNodesMaster{};
@@ -135,6 +141,20 @@ class Graph {
                 }
             }
         }
+    }
+
+    // only for directed graphs
+    static bool dfsCycleHelper(const Node* node, std::vector<Mark>& marks, std::vector<std::size_t>& finishOrder) {
+        marks[node->index] = Mark::InProgress;
+        bool cycle{false};
+        for (const Edge* outEdge : node->outEdges) {
+            const Node* nextNode{outEdge->other(node)};
+            if (marks[nextNode->index] == Mark::InProgress) cycle = true;
+            else if (marks[nextNode->index] == Mark::Unvisited) cycle |= dfsCycleHelper(nextNode, marks, finishOrder);
+        }
+        marks[node->index] = Mark::Done;
+        finishOrder.push_back(node->index);
+        return cycle;
     }
 
     // k = 0: return bfs traversal of full graph from startIndex
@@ -276,6 +296,20 @@ public:
         std::vector<std::size_t> dfsWeakOrder;
         dfsWeakHelper(getNode(0), visited, dfsWeakOrder);
         return dfsWeakOrder.size() == mNodesMaster.size();
+    }
+
+    bool hasCycle() const {
+        if (!isDirected) throw std::domain_error("graph is undirected, hasCycle() works for directed graphs");
+        if (!isConnected()) throw std::domain_error("graph is disconnected, hasCycle() works for connected graphs");
+
+        std::vector marks(mLargestNodeIndex + 1, Mark::Unvisited);
+        std::vector<std::size_t> order;
+
+        for (const Node& node : mNodesMaster) {
+            if (marks[node.index] == Mark::Unvisited && dfsCycleHelper(&node, marks, order)) return true;
+        }
+
+        return false;
     }
 
     std::vector<std::size_t> getBFS(std::size_t startIndex) const {
