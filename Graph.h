@@ -312,6 +312,22 @@ public:
         return false;
     }
 
+    std::vector<std::size_t> getTopologicalOrder() {
+        if (!isDirected) throw std::domain_error("graph is undirected, getTopologicalOrder() works for directed graphs");
+
+        std::vector marks(mLargestNodeIndex + 1, Mark::Unvisited);
+        std::vector<std::size_t> order;
+
+        for (const Node& node : mNodesMaster) {
+            if (marks[node.index] == Mark::Unvisited && dfsCycleHelper(&node, marks, order))
+                throw std::domain_error("graph has cycle(s), getTopologicalOrder() works for cycle-less graphs");
+        }
+
+        std::ranges::reverse(order);
+
+        return order;
+    }
+
     std::vector<std::size_t> getBFS(std::size_t startIndex) const {
         return bfsHelper(startIndex);
     }
