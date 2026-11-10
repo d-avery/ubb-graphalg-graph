@@ -20,24 +20,25 @@ Graph.h
 
 class Graph {
     static constexpr auto SENTINEL = std::numeric_limits<std::size_t>::max();
-    struct Edge;
+    struct EdgeRecord;
 
-    struct Node {
+    struct NodeRecord {
         std::size_t index{};
-        std::vector<Edge*> outEdges{};
-        std::vector<Edge*> inEdges{};
-        Node(std::size_t index) : index{index} {}
+        std::vector<EdgeRecord*> outEdges{};
+        std::vector<EdgeRecord*> inEdges{};
+        NodeRecord(std::size_t index) : index{index} {}
     };
 
-    struct Edge {
-        Node* from{nullptr};
-        Node* to{nullptr};
+    struct EdgeRecord {
+        NodeRecord* from{nullptr};
+        NodeRecord* to{nullptr};
         std::size_t index{};
         long long weight{1};
 
-        Edge(Node* from, Node* to, std::size_t index, long long weight) : from{from}, to{to}, index{index}, weight{weight} {}
+        EdgeRecord(NodeRecord* from, NodeRecord* to, std::size_t index, long long weight)
+            : from{from}, to{to}, index{index}, weight{weight} {}
 
-        Node* other(const Node* node) const {
+        NodeRecord* other(const NodeRecord* node) const {
             assert(node == from || node == to);
             return node == from ? to : from;
         }
@@ -59,9 +60,9 @@ class Graph {
     bool isDirected{false};
     bool isWeighted{false};
     std::size_t mLargestNodeIndex{0};
-    std::deque<Node> mNodesMaster{};
-    std::deque<Edge> mEdgesMaster{};
-    std::unordered_map<std::size_t, Node*> mNodeLookup{};
+    std::deque<NodeRecord> mNodesMaster{};
+    std::deque<EdgeRecord> mEdgesMaster{};
+    std::unordered_map<std::size_t, NodeRecord*> mNodeLookup{};
 
     // adjacency list is now represented by storing in- and out-edges for each node
     // so it works with directed graphs and allows for easy edge data member access!!!
@@ -73,20 +74,20 @@ class Graph {
     mutable std::vector<std::vector<long long>> mAdjacencyMatrix{};
     mutable bool mHasAdjacencyMatrix{false};
 
-    Node* getNode(std::size_t index) {
+    NodeRecord* getNode(std::size_t index) {
         auto it{mNodeLookup.find(index)};
         if (it != mNodeLookup.end()) return it->second;
         return nullptr;
     }
 
-    const Node* getNode(std::size_t index) const {
+    const NodeRecord* getNode(std::size_t index) const {
         auto it{mNodeLookup.find(index)};
         if (it != mNodeLookup.end()) return it->second;
         return nullptr;
     }
 
-    Node* addNode(std::size_t index) {
-        if (Node* existingNode = getNode(index)) return existingNode;
+    NodeRecord* addNode(std::size_t index) {
+        if (NodeRecord* existingNode = getNode(index)) return existingNode;
 
         mNodesMaster.emplace_back(index);
         mNodeLookup[index] = &mNodesMaster.back();
@@ -99,7 +100,7 @@ class Graph {
 
         mIncidenceMatrix.assign(mLargestNodeIndex + 1, std::vector(mEdgesMaster.size(), Connection::Disconnected));
 
-        for (const Edge& edge : mEdgesMaster) {
+        for (const EdgeRecord& edge : mEdgesMaster) {
             mIncidenceMatrix[edge.from->index][edge.index] = isDirected ? Connection::Out : Connection::Mutual;
             mIncidenceMatrix[edge.to->index][edge.index] = isDirected ? Connection::In : Connection::Mutual;
         }
@@ -112,7 +113,7 @@ class Graph {
 
         mAdjacencyMatrix.assign(mLargestNodeIndex + 1, std::vector<long long>(mLargestNodeIndex + 1, 0));
 
-        for (const Edge& edge : mEdgesMaster) {
+        for (const EdgeRecord& edge : mEdgesMaster) {
             mAdjacencyMatrix[edge.from->index][edge.to->index] = edge.weight;
             if (!isDirected) mAdjacencyMatrix[edge.to->index][edge.from->index] = edge.weight;
         }
@@ -120,11 +121,11 @@ class Graph {
         mHasAdjacencyMatrix = true;
     }
 
-    static void dfsHelper(const Node* node, std::vector<bool>& visited, std::vector<std::size_t>& dfsOrder) {
+    static void dfsHelper(const NodeRecord* node, std::vector<bool>& visited, std::vector<std::size_t>& dfsOrder) {
         visited[node->index] = true;
         dfsOrder.push_back(node->index);
-        for (Edge* outEdge : node->outEdges) {
-            Node* nextNode{outEdge->other(node)};
+        for (EdgeRecord* outEdge : node->outEdges) {
+            NodeRecord* nextNode{outEdge->other(node)};
             if (!visited[nextNode->index]) {
                 dfsHelper(nextNode, visited, dfsOrder);
             }
@@ -132,13 +133,14 @@ class Graph {
     }
 
     // direction-ignoring DFS traversal for checking connectivity (weak connectivity for directed graphs)
-    static void dfsWeakHelper(const Node* node, std::vector<bool>& visited, std::vector<std::size_t>& dfsWeakOrder) {
+    static void dfsWeakHelper(const NodeRecord* node, std::vector<bool>& visited,
+                              std::vector<std::size_t>& dfsWeakOrder) {
         visited[node->index] = true;
         dfsWeakOrder.push_back(node->index);
 
         for (auto* list : {&node->inEdges, &node->outEdges}) {
-            for (Edge* edge : *list) {
-                Node* nextNode{edge->other(node)};
+            for (EdgeRecord* edge : *list) {
+                NodeRecord* nextNode{edge->other(node)};
                 if (!visited[nextNode->index]) {
                     dfsWeakHelper(nextNode, visited, dfsWeakOrder);
                 }
@@ -147,21 +149,22 @@ class Graph {
     }
 
     // only for directed graphs
-    static bool dfsCycleHelper(const Node* node, std::vector<NodeVisitStatus>& marks,
+    static bool dfsCycleHelper(const NodeRecord* node, std::vector<NodeVisitStatus>& marks,
                                std::vector<std::size_t>& finishOrder) {
         marks[node->index] = NodeVisitStatus::InProgress;
         bool cycle{false};
-        for (const Edge* outEdge : node->outEdges) {
-            const Node* nextNode{outEdge->other(node)};
+        for (const EdgeRecord* outEdge : node->outEdges) {
+            const NodeRecord* nextNode{outEdge->other(node)};
             if (marks[nextNode->index] == NodeVisitStatus::InProgress) cycle = true;
-            else if (marks[nextNode->index] == NodeVisitStatus::Unvisited) cycle |= dfsCycleHelper(nextNode, marks, finishOrder);
+            else if (marks[nextNode->index] == NodeVisitStatus::Unvisited) cycle |= dfsCycleHelper(
+                nextNode, marks, finishOrder);
         }
         marks[node->index] = NodeVisitStatus::Done;
         finishOrder.push_back(node->index);
         return cycle;
     }
 
-    static void dfsSCCHelper(const Node* currNode, std::vector<std::vector<std::size_t>>& components,
+    static void dfsSCCHelper(const NodeRecord* currNode, std::vector<std::vector<std::size_t>>& components,
                              std::stack<std::size_t>& stack, std::vector<char>& onStack, std::size_t& time,
                              std::vector<std::size_t>& nodeEntryTime, std::vector<std::size_t>& nodeLowEntryTime) {
         ++time;
@@ -169,14 +172,15 @@ class Graph {
         nodeLowEntryTime[currNode->index] = time;
         stack.push(currNode->index);
         onStack[currNode->index] = true;
-        for (Edge* outEdge : currNode->outEdges) {
-            Node* nextNode{outEdge->other(currNode)};
+        for (EdgeRecord* outEdge : currNode->outEdges) {
+            NodeRecord* nextNode{outEdge->other(currNode)};
             if (nodeEntryTime[nextNode->index] == SENTINEL) {
                 dfsSCCHelper(nextNode, components, stack, onStack, time, nodeEntryTime, nodeLowEntryTime);
-                nodeLowEntryTime[currNode->index] = std::min(nodeLowEntryTime[currNode->index], nodeLowEntryTime[nextNode->index]);
-            }
-            else if (nodeEntryTime[nextNode->index] < nodeEntryTime[currNode->index] && onStack[nextNode->index]) {
-                nodeLowEntryTime[currNode->index] = std::min(nodeLowEntryTime[currNode->index], nodeEntryTime[nextNode->index]);
+                nodeLowEntryTime[currNode->index] = std::min(nodeLowEntryTime[currNode->index],
+                                                             nodeLowEntryTime[nextNode->index]);
+            } else if (nodeEntryTime[nextNode->index] < nodeEntryTime[currNode->index] && onStack[nextNode->index]) {
+                nodeLowEntryTime[currNode->index] = std::min(nodeLowEntryTime[currNode->index],
+                                                             nodeEntryTime[nextNode->index]);
             }
         }
         if (nodeLowEntryTime[currNode->index] == nodeEntryTime[currNode->index]) {
@@ -192,24 +196,24 @@ class Graph {
     // k = 0: return bfs traversal of full graph from startIndex
     // k > 0: return k-th order neighbors from startIndex
     std::vector<std::size_t> bfsHelper(std::size_t startIndex, std::size_t k = 0) const {
-        const Node* startNode{getNode(startIndex)};
+        const NodeRecord* startNode{getNode(startIndex)};
         if (!startNode) return {};
 
         std::vector dist(mLargestNodeIndex + 1, SENTINEL);
         dist[startNode->index] = 0;
-        std::queue<const Node*> q;
+        std::queue<const NodeRecord*> q;
 
         q.push(startNode);
 
         std::vector<std::size_t> result;
         if (k == 0) result.push_back(startIndex);
         while (!q.empty()) {
-            const Node* current{q.front()};
+            const NodeRecord* current{q.front()};
             q.pop();
             if (k != 0 && dist[current->index] >= k) break;
 
-            for (Edge* outEdge : current->outEdges) {
-                Node* nextNode{outEdge->other(current)};
+            for (EdgeRecord* outEdge : current->outEdges) {
+                NodeRecord* nextNode{outEdge->other(current)};
                 if (dist[nextNode->index] == SENTINEL) {
                     dist[nextNode->index] = dist[current->index] + 1;
                     q.push(nextNode);
@@ -221,7 +225,8 @@ class Graph {
     }
 
     std::size_t getDegreeHelper(std::size_t index, Connection mode) const {
-        if (mode == Connection::Mutual && isDirected) throw std::domain_error("graph is directed, use getInDegree() or getOutDegree()");
+        if (mode == Connection::Mutual && isDirected) throw std::domain_error(
+            "graph is directed, use getInDegree() or getOutDegree()");
         if (mode != Connection::Mutual && !isDirected) throw std::domain_error("graph is undirected, use getDegree()");
         buildIncidenceMatrix();
 
@@ -235,6 +240,12 @@ class Graph {
     }
 
 public:
+    struct Edge {
+        std::size_t from;
+        std::size_t to;
+        long long weight;
+    };
+
     explicit Graph(const std::string& filename) {
         std::ifstream fin{filename};
         if (!fin) throw std::runtime_error("can't open " + filename);
@@ -275,8 +286,8 @@ public:
                 fail(isWeighted ? "expected \"from to weight\"" : "expected \"from to\"");
             if (from < 0 || to < 0) fail("node labels must be non-negative");
 
-            Node* a{addNode(static_cast<std::size_t>(from))};
-            Node* b{addNode(static_cast<std::size_t>(to))};
+            NodeRecord* a{addNode(static_cast<std::size_t>(from))};
+            NodeRecord* b{addNode(static_cast<std::size_t>(to))};
             mEdgesMaster.emplace_back(a, b, mEdgesMaster.size(), weight);
 
             a->outEdges.push_back(&mEdgesMaster.back());
@@ -342,7 +353,7 @@ public:
     }
 
     std::vector<std::size_t> getDFS(std::size_t startIndex) const {
-        const Node* startNode{getNode(startIndex)};
+        const NodeRecord* startNode{getNode(startIndex)};
         if (!startNode) return {};
 
         std::vector<bool> visited(mLargestNodeIndex + 1, false);
@@ -367,7 +378,7 @@ public:
         std::vector marks(mLargestNodeIndex + 1, NodeVisitStatus::Unvisited);
         std::vector<std::size_t> order;
 
-        for (const Node& node : mNodesMaster) {
+        for (const NodeRecord& node : mNodesMaster) {
             if (marks[node.index] == NodeVisitStatus::Unvisited && dfsCycleHelper(&node, marks, order)) return true;
         }
 
@@ -375,13 +386,14 @@ public:
     }
 
     std::vector<std::size_t> getTopologicalOrder() const {
-        if (!isDirected) throw std::domain_error("graph is undirected, getTopologicalOrder() works for directed graphs");
+        if (!isDirected) throw
+            std::domain_error("graph is undirected, getTopologicalOrder() works for directed graphs");
 
         std::vector marks(mLargestNodeIndex + 1, NodeVisitStatus::Unvisited);
         std::vector<std::size_t> order;
 
         for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
-            const Node* node{getNode(i)};
+            const NodeRecord* node{getNode(i)};
             if (marks[node->index] == NodeVisitStatus::Unvisited && dfsCycleHelper(node, marks, order))
                 throw std::domain_error("graph has cycle(s), getTopologicalOrder() works for cycle-less graphs");
         }
@@ -401,7 +413,8 @@ public:
     }
 
     std::vector<std::vector<std::size_t>> getTarjanStrongConnect() const {
-        if (!isDirected) throw std::domain_error("graph is undirected, getTarjanStrongConnect() works for directed graphs");
+        if (!isDirected) throw std::domain_error(
+            "graph is undirected, getTarjanStrongConnect() works for directed graphs");
         std::vector<std::vector<std::size_t>> components;
         std::vector nodeEntryTime(mLargestNodeIndex + 1, SENTINEL);
         std::vector nodeLowEntryTime(mLargestNodeIndex + 1, SENTINEL);
@@ -409,7 +422,7 @@ public:
         std::vector<char> onStack(mLargestNodeIndex + 1, false);
         std::size_t time{0};
 
-        for (const Node& node : mNodesMaster) {
+        for (const NodeRecord& node : mNodesMaster) {
             if (nodeEntryTime[node.index] == SENTINEL) {
                 dfsSCCHelper(&node, components, stack, onStack, time, nodeEntryTime, nodeLowEntryTime);
             }
@@ -419,7 +432,7 @@ public:
     }
 
     void printEdges() const {
-        for (const Edge& edge : mEdgesMaster) {
+        for (const EdgeRecord& edge : mEdgesMaster) {
             std::cout << edge.from->index << ' ' << edge.to->index << '\n';
         }
     }
@@ -429,8 +442,8 @@ public:
         for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
             std::cout << "Node " << i << " adjacent nodes:";
             auto node{getNode(i)};
-            for (Edge* outEdge : node->outEdges) {
-                Node* outNode{outEdge->other(node)};
+            for (EdgeRecord* outEdge : node->outEdges) {
+                NodeRecord* outNode{outEdge->other(node)};
                 std::cout << " " << outNode->index;
             }
 
