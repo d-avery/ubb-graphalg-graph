@@ -17,11 +17,15 @@ Graph.h
 #include <limits>
 #include <stack>
 #include <sstream>
+#include <ranges>
 #include "UnionFind.h"
 
 class Graph {
-    static constexpr auto SENTINEL = std::numeric_limits<std::size_t>::max();
-    struct EdgeRecord;
+    struct EdgeRecord; // forward declaration for struct NodeRecord
+
+    using Weight = long long;
+    static constexpr auto INF{std::numeric_limits<Weight>::max()};
+    static constexpr auto SENTINEL{std::numeric_limits<std::size_t>::max()};
 
     struct NodeRecord {
         std::size_t index{};
@@ -34,9 +38,9 @@ class Graph {
         NodeRecord* from{nullptr};
         NodeRecord* to{nullptr};
         std::size_t index{};
-        long long weight{1};
+        Weight weight{1};
 
-        EdgeRecord(NodeRecord* from, NodeRecord* to, std::size_t index, long long weight)
+        EdgeRecord(NodeRecord* from, NodeRecord* to, std::size_t index, Weight weight)
             : from{from}, to{to}, index{index}, weight{weight} {}
 
         NodeRecord* other(const NodeRecord* node) const {
@@ -241,13 +245,14 @@ class Graph {
     }
 
 public:
+    // this is public, for returning by getters. internal edge (with pointers to nodes) now called EdgeRecord
     struct Edge {
         std::size_t from;
         std::size_t to;
         long long weight;
 
-        explicit Edge(const EdgeRecord& edgeRecord)
-            : from{edgeRecord.from->index}, to{edgeRecord.to->index}, weight{edgeRecord.weight} {}
+        explicit Edge(const EdgeRecord* edgeRecord)
+            : from{edgeRecord->from->index}, to{edgeRecord->to->index}, weight{edgeRecord->weight} {}
     };
 
     explicit Graph(const std::string& filename) {
@@ -417,8 +422,7 @@ public:
     }
 
     [[nodiscard]] std::vector<std::vector<std::size_t>> getTarjanStrongConnect() const {
-        if (!isDirected) throw std::domain_error(
-            "graph is undirected, getTarjanStrongConnect() works for directed graphs");
+        if (!isDirected) throw std::domain_error("graph is undirected, getTarjanStrongConnect() works for directed graphs");
         std::vector<std::vector<std::size_t>> components;
         std::vector nodeEntryTime(mLargestNodeIndex + 1, SENTINEL);
         std::vector nodeLowEntryTime(mLargestNodeIndex + 1, SENTINEL);
@@ -433,6 +437,62 @@ public:
         }
 
         return components;
+    }
+
+    [[nodiscard]] std::vector<Edge> getMSTKruskal() const {
+        std::vector<const EdgeRecord*> sortedEdges;
+        std::ranges::transform(mEdgesMaster, std::back_inserter(sortedEdges), [](const EdgeRecord& edge){ return &edge; });
+        std::ranges::sort(sortedEdges, [](const EdgeRecord* edgeA, const EdgeRecord* edgeB) { return edgeA->weight < edgeB->weight; });
+
+        UnionFind sets{mLargestNodeIndex + 1};
+        std::vector<Edge> tree;
+
+        for (const EdgeRecord* edge : sortedEdges) {
+            if (sets.unite(edge->from->index, edge->to->index)) {
+                tree.emplace_back(edge);
+                if (sets.componentCount() == 1) break;
+            }
+        }
+
+        return tree;
+    }
+
+    struct EdgeCandidate {
+        Weight weight;
+        const NodeRecord* target;
+        const EdgeRecord* edge;
+
+        bool operator()(const EdgeCandidate& candidateA, const EdgeCandidate& candidateB) const {
+            return candidateA.weight > candidateB.weight;
+        }
+    };
+
+    [[nodiscard]] std::vector<Edge> getMSTPrim() const {
+        const NodeRecord* start{getNode(0)};
+        std::vector<char> inTree(mLargestNodeIndex+1, false);
+        std::vector<Edge> tree;
+        std::priority_queue<EdgeCandidate, std::vector<EdgeCandidate>, EdgeCandidate> candidates;
+
+        auto visit{[&](const NodeRecord* node) {
+            inTree[node->index] = true;
+            for (const EdgeRecord* edge : node->outEdges) {
+                const NodeRecord* target{edge->other(node)};
+                if (!inTree[target->index]) {
+                    candidates.push({edge->weight, target, edge});
+                }
+            }
+        }};
+
+        visit(start);
+        while (!candidates.empty() && tree.size() < mLargestNodeIndex) {
+            auto [weight, target, edge]{candidates.top()};
+            candidates.pop();
+            if (inTree[target->index]) continue;
+            tree.emplace_back(edge);
+            visit(target);
+        }
+
+        return tree;
     }
 
     void printEdges() const {
