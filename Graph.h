@@ -17,6 +17,7 @@ Graph.h
 #include <limits>
 #include <stack>
 #include <sstream>
+#include "UnionFind.h"
 
 class Graph {
     static constexpr auto SENTINEL = std::numeric_limits<std::size_t>::max();
@@ -244,6 +245,9 @@ public:
         std::size_t from;
         std::size_t to;
         long long weight;
+
+        explicit Edge(const EdgeRecord& edgeRecord)
+            : from{edgeRecord.from->index}, to{edgeRecord.to->index}, weight{edgeRecord.weight} {}
     };
 
     explicit Graph(const std::string& filename) {
@@ -308,7 +312,7 @@ public:
     Graph(const Graph&) = delete;
     Graph& operator=(const Graph&) = delete;
 
-    std::vector<std::size_t> getIsolatedNodes() const {
+    [[nodiscard]] std::vector<std::size_t> getIsolatedNodes() const {
         buildAdjacencyMatrix();
         std::vector<std::size_t> isolatedNodes;
 
@@ -325,7 +329,7 @@ public:
         return isolatedNodes;
     }
 
-    std::vector<std::size_t> getEndpoints() const {
+    [[nodiscard]] std::vector<std::size_t> getEndpoints() const {
         buildIncidenceMatrix();
         std::vector<std::size_t> endpoints;
 
@@ -340,19 +344,19 @@ public:
         return endpoints;
     }
 
-    std::size_t getDegree(std::size_t index) const {
+    [[nodiscard]] std::size_t getDegree(std::size_t index) const {
         return getDegreeHelper(index, Connection::Mutual);
     }
 
-    std::size_t getInDegree(std::size_t index) const {
+    [[nodiscard]] std::size_t getInDegree(std::size_t index) const {
         return getDegreeHelper(index, Connection::In);
     }
 
-    std::size_t getOutDegree(std::size_t index) const {
+    [[nodiscard]] std::size_t getOutDegree(std::size_t index) const {
         return getDegreeHelper(index, Connection::Out);
     }
 
-    std::vector<std::size_t> getDFS(std::size_t startIndex) const {
+    [[nodiscard]] std::vector<std::size_t> getDFS(std::size_t startIndex) const {
         const NodeRecord* startNode{getNode(startIndex)};
         if (!startNode) return {};
 
@@ -385,7 +389,7 @@ public:
         return false;
     }
 
-    std::vector<std::size_t> getTopologicalOrder() const {
+    [[nodiscard]] std::vector<std::size_t> getTopologicalOrder() const {
         if (!isDirected) throw
             std::domain_error("graph is undirected, getTopologicalOrder() works for directed graphs");
 
@@ -403,16 +407,16 @@ public:
         return order;
     }
 
-    std::vector<std::size_t> getBFS(std::size_t startIndex) const {
+    [[nodiscard]] std::vector<std::size_t> getBFS(std::size_t startIndex) const {
         return bfsHelper(startIndex);
     }
 
-    std::vector<std::size_t> getKthOrderNeighbors(std::size_t startIndex, std::size_t k) const {
+    [[nodiscard]] std::vector<std::size_t> getKthOrderNeighbors(std::size_t startIndex, std::size_t k) const {
         if (k == 0) return getNode(startIndex) ? std::vector{startIndex} : std::vector<std::size_t>();
         return bfsHelper(startIndex, k);
     }
 
-    std::vector<std::vector<std::size_t>> getTarjanStrongConnect() const {
+    [[nodiscard]] std::vector<std::vector<std::size_t>> getTarjanStrongConnect() const {
         if (!isDirected) throw std::domain_error(
             "graph is undirected, getTarjanStrongConnect() works for directed graphs");
         std::vector<std::vector<std::size_t>> components;
