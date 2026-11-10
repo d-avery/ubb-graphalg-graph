@@ -16,6 +16,7 @@ Graph.h
 #include <cassert>
 #include <limits>
 #include <stack>
+#include <sstream>
 
 class Graph {
     static constexpr auto SENTINEL = std::numeric_limits<std::size_t>::max();
@@ -32,9 +33,9 @@ class Graph {
         Node* from{nullptr};
         Node* to{nullptr};
         std::size_t index{};
-        int weight{1};
+        long long weight{1};
 
-        Edge(Node* from, Node* to, std::size_t index) : from{from}, to{to}, index{index} {}
+        Edge(Node* from, Node* to, std::size_t index, long long weight) : from{from}, to{to}, index{index}, weight{weight} {}
 
         Node* other(const Node* node) const {
             assert(node == from || node == to);
@@ -56,6 +57,7 @@ class Graph {
     };
 
     bool isDirected{false};
+    bool isWeighted{false};
     std::size_t mLargestNodeIndex{0};
     std::deque<Node> mNodesMaster{};
     std::deque<Edge> mEdgesMaster{};
@@ -68,7 +70,7 @@ class Graph {
     mutable std::vector<std::vector<Connection>> mIncidenceMatrix{};
     mutable bool mHasIncidenceMatrix{false};
 
-    mutable std::vector<std::vector<int>> mAdjacencyMatrix{};
+    mutable std::vector<std::vector<long long>> mAdjacencyMatrix{};
     mutable bool mHasAdjacencyMatrix{false};
 
     Node* getNode(std::size_t index) {
@@ -108,7 +110,7 @@ class Graph {
     void buildAdjacencyMatrix() const {
         if (mHasAdjacencyMatrix) return;
 
-        mAdjacencyMatrix.assign(mLargestNodeIndex + 1, std::vector(mLargestNodeIndex + 1, 0));
+        mAdjacencyMatrix.assign(mLargestNodeIndex + 1, std::vector<long long>(mLargestNodeIndex + 1, 0));
 
         for (const Edge& edge : mEdgesMaster) {
             mAdjacencyMatrix[edge.from->index][edge.to->index] = edge.weight;
@@ -233,31 +235,63 @@ class Graph {
     }
 
 public:
-    Graph(const std::string& filename, bool directed) : isDirected{directed} {
+    explicit Graph(const std::string& filename) {
         std::ifstream fin{filename};
         if (!fin) throw std::runtime_error("can't open " + filename);
-        std::size_t indexA, indexB;
-        while (fin >> indexA >> indexB) {
-            Node* a{addNode(indexA)};
-            Node* b{addNode(indexB)};
-            mEdgesMaster.emplace_back(a, b, mEdgesMaster.size());
+
+        std::size_t lineNumber{0};
+        auto fail = [&](const std::string& message) {
+            throw std::runtime_error(filename + ":" + std::to_string(lineNumber) + ": " + message);
+        };
+        // next non-blank line; false at end of file
+        auto readLine = [&](std::string& line) {
+            while (std::getline(fin, line)) {
+                ++lineNumber;
+                if (line.find_first_not_of(" \t\r") != std::string::npos) return true;
+            }
+            return false;
+        };
+
+        // header: "directed/undirected weighted/unweighted"
+        std::string line;
+        if (!readLine(line)) throw std::runtime_error(filename + ": file is empty");
+        {
+            std::istringstream in{line};
+            std::string direction, weighting, extra;
+            if (!(in >> direction >> weighting) || (in >> extra))
+                fail("expected header \"directed/undirected weighted/unweighted\"");
+            if (direction != "directed" && direction != "undirected") fail("unknown graph type \"" + direction + "\"");
+            if (weighting != "weighted" && weighting != "unweighted") fail("unknown weighting \"" + weighting + "\"");
+            isDirected = direction == "directed";
+            isWeighted = weighting == "weighted";
+        }
+
+        // edges: "from to weight" (weighted) or "from to" (unweighted, every weight is 1)
+        while (readLine(line)) {
+            std::istringstream in{line};
+            long long from{0}, to{0}, weight{1};
+            std::string extra;
+            if (!(in >> from >> to) || (isWeighted && !(in >> weight)) || (in >> extra))
+                fail(isWeighted ? "expected \"from to weight\"" : "expected \"from to\"");
+            if (from < 0 || to < 0) fail("node labels must be non-negative");
+
+            Node* a{addNode(static_cast<std::size_t>(from))};
+            Node* b{addNode(static_cast<std::size_t>(to))};
+            mEdgesMaster.emplace_back(a, b, mEdgesMaster.size(), weight);
 
             a->outEdges.push_back(&mEdgesMaster.back());
             b->inEdges.push_back(&mEdgesMaster.back());
-            if (!directed && a != b) {
+            if (!isDirected && a != b) {
                 b->outEdges.push_back(&mEdgesMaster.back());
                 a->inEdges.push_back(&mEdgesMaster.back());
             }
 
-            mLargestNodeIndex = std::max(mLargestNodeIndex, indexA);
-            mLargestNodeIndex = std::max(mLargestNodeIndex, indexB);
+            mLargestNodeIndex = std::max({mLargestNodeIndex, a->index, b->index});
         }
 
-        if (mEdgesMaster.empty()) throw std::runtime_error("no edges read");
+        if (mEdgesMaster.empty()) throw std::runtime_error(filename + ": no edges read");
 
-        for (std::size_t i{0}; i < mLargestNodeIndex; ++i) {
-            addNode(i);
-        }
+        for (std::size_t i{0}; i < mLargestNodeIndex; ++i) addNode(i);
     }
 
     Graph(const Graph&) = delete;
