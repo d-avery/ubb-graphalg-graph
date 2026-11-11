@@ -62,6 +62,27 @@ class Graph {
         Done
     };
 
+    // used in Prim MST algorithm
+    struct EdgeCandidate {
+        Weight weight;
+        const NodeRecord* target;
+        const EdgeRecord* edge;
+
+        bool operator()(const EdgeCandidate& candidateA, const EdgeCandidate& candidateB) const {
+            return candidateA.weight > candidateB.weight;
+        }
+    };
+
+    // used in Dijkstra shortest path algorithm
+    struct DistanceToNode {
+        Weight distance;
+        const NodeRecord* node;
+
+        bool operator()(const DistanceToNode& distA, const DistanceToNode& distB) const {
+            return distA.distance > distB.distance;
+        }
+    };
+
     bool isDirected{false};
     bool isWeighted{false};
     std::size_t mLargestNodeIndex{0};
@@ -373,14 +394,14 @@ public:
     }
 
     // if graph is directed, checks weak connectivity
-    bool isConnected() const {
+    [[nodiscard]] bool isConnected() const {
         std::vector<bool> visited(mLargestNodeIndex + 1, false);
         std::vector<std::size_t> dfsWeakOrder;
         dfsWeakHelper(getNode(0), visited, dfsWeakOrder);
         return dfsWeakOrder.size() == mNodesMaster.size();
     }
 
-    bool hasCycle() const {
+    [[nodiscard]] bool hasCycle() const {
         if (!isDirected) throw std::domain_error("graph is undirected, hasCycle() works for directed graphs");
         if (!isConnected()) throw std::domain_error("graph is disconnected, hasCycle() works for connected graphs");
 
@@ -440,6 +461,7 @@ public:
     }
 
     [[nodiscard]] std::vector<Edge> getMSTKruskal() const {
+        if (!isConnected() || isDirected || !isWeighted) throw std::domain_error("MST functions work only with connected, undirected and weighted graphs");
         std::vector<const EdgeRecord*> sortedEdges;
         std::ranges::transform(mEdgesMaster, std::back_inserter(sortedEdges), [](const EdgeRecord& edge){ return &edge; });
         std::ranges::sort(sortedEdges, [](const EdgeRecord* edgeA, const EdgeRecord* edgeB) { return edgeA->weight < edgeB->weight; });
@@ -457,17 +479,8 @@ public:
         return tree;
     }
 
-    struct EdgeCandidate {
-        Weight weight;
-        const NodeRecord* target;
-        const EdgeRecord* edge;
-
-        bool operator()(const EdgeCandidate& candidateA, const EdgeCandidate& candidateB) const {
-            return candidateA.weight > candidateB.weight;
-        }
-    };
-
     [[nodiscard]] std::vector<Edge> getMSTPrim() const {
+        if (!isConnected() || isDirected || !isWeighted) throw std::domain_error("MST functions work only with connected, undirected and weighted graphs");
         const NodeRecord* start{getNode(0)};
         std::vector<char> inTree(mLargestNodeIndex+1, false);
         std::vector<Edge> tree;
@@ -493,6 +506,53 @@ public:
         }
 
         return tree;
+    }
+
+    [[nodiscard]] std::vector<std::vector<std::size_t>> getShortestPathsDijkstra(std::size_t source) const {
+        const NodeRecord* startNode{getNode(source)};
+        if (!startNode) throw std::out_of_range("node does not exist");
+        if (!isWeighted) throw std::out_of_range("graph must be weighted");
+        if (std::ranges::any_of(mEdgesMaster, [](auto edge) { return edge.weight < 0; })) {
+            throw std::domain_error("all edges must have non-negative weights");
+        }
+
+        std::vector<Weight> distance(mLargestNodeIndex + 1, INF);
+        std::vector<const NodeRecord*> previous(mLargestNodeIndex + 1, nullptr);
+        distance[source] = 0;
+
+        std::priority_queue<DistanceToNode, std::vector<DistanceToNode>, DistanceToNode> pq;
+        pq.push({0, startNode});
+
+        while (!pq.empty()) {
+            auto [currDistance, curr]{pq.top()};
+            pq.pop();
+
+            if (currDistance > distance[curr->index]) continue; // skip if entry is stale in priority queue
+
+            for (const EdgeRecord* edge : curr->outEdges) {
+                const NodeRecord* neighbor{edge->other(curr)};
+                Weight newDistance{distance[curr->index] + edge->weight};
+                if (distance[neighbor->index] > newDistance) {
+                    distance[neighbor->index] = newDistance;
+                    previous[neighbor->index] = curr;
+                    pq.push({newDistance, neighbor});
+                }
+            }
+        }
+
+        std::vector<std::vector<std::size_t>> pathsFromSource;
+
+        for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
+            std::vector<std::size_t> path;
+            if (distance[i] != INF) { // if unreachable leave the path empty
+                for (const NodeRecord* node{getNode(i)}; node; node = previous[node->index])
+                    path.push_back(node->index);
+                std::ranges::reverse(path);
+            }
+            pathsFromSource.push_back(std::move(path));
+        }
+
+        return pathsFromSource;
     }
 
     void printEdges() const {
