@@ -11,7 +11,6 @@ Graph.h
 #include <queue>
 #include <deque>
 #include <algorithm>
-#include <unordered_map>
 #include <stdexcept>
 #include <cassert>
 #include <limits>
@@ -19,6 +18,7 @@ Graph.h
 #include <sstream>
 #include <ranges>
 #include <iterator>
+#include <utility>
 #include "UnionFind.h"
 
 class Graph {
@@ -33,24 +33,31 @@ private:
 
     struct NodeRecord {
         std::size_t index{};
-        std::vector<EdgeRecord*> outEdges{};
-        std::vector<EdgeRecord*> inEdges{};
+        std::vector<const EdgeRecord*> outEdges{};
+        std::vector<const EdgeRecord*> inEdges{};
         NodeRecord(std::size_t index) : index{index} {}
     };
 
     struct EdgeRecord {
-        NodeRecord* from{nullptr};
-        NodeRecord* to{nullptr};
+        const NodeRecord* from{nullptr};
+        const NodeRecord* to{nullptr};
         std::size_t index{};
         Weight weight{1};
 
-        EdgeRecord(NodeRecord* from, NodeRecord* to, std::size_t index, Weight weight)
+        EdgeRecord(const NodeRecord* from, const NodeRecord* to, std::size_t index, Weight weight)
             : from{from}, to{to}, index{index}, weight{weight} {}
 
-        NodeRecord* other(const NodeRecord* node) const {
+        const NodeRecord* other(const NodeRecord* node) const {
             assert(node == from || node == to);
             return node == from ? to : from;
         }
+    };
+
+    struct ParsedGraph {
+        bool isDirected{false};
+        bool isWeighted{false};
+        std::vector<NodeRecord> nodes{};
+        std::deque<EdgeRecord> edges{};
     };
 
     enum class Connection : int {
@@ -87,12 +94,10 @@ private:
         }
     };
 
-    bool isDirected{false};
-    bool isWeighted{false};
-    std::size_t mLargestNodeIndex{0};
-    std::deque<NodeRecord> mNodesMaster{};
-    std::deque<EdgeRecord> mEdgesMaster{};
-    std::unordered_map<std::size_t, NodeRecord*> mNodeLookup{};
+    const bool isDirected{false};
+    const bool isWeighted{false};
+    const std::vector<NodeRecord> mNodesMaster{};
+    const std::deque<EdgeRecord> mEdgesMaster{};
 
     // adjacency list is now represented by storing in- and out-edges for each node
     // so it works with directed graphs and allows for easy edge data member access!!!
@@ -104,31 +109,15 @@ private:
     mutable std::vector<std::vector<Weight>> mAdjacencyMatrix{};
     mutable bool mHasAdjacencyMatrix{false};
 
-    NodeRecord* getNode(std::size_t index) {
-        auto it{mNodeLookup.find(index)};
-        if (it != mNodeLookup.end()) return it->second;
-        return nullptr;
-    }
-
     const NodeRecord* getNode(std::size_t index) const {
-        auto it{mNodeLookup.find(index)};
-        if (it != mNodeLookup.end()) return it->second;
+        if (index < mNodesMaster.size()) return &mNodesMaster[index];
         return nullptr;
-    }
-
-    NodeRecord* addNode(std::size_t index) {
-        if (NodeRecord* existingNode = getNode(index)) return existingNode;
-
-        mNodesMaster.emplace_back(index);
-        mNodeLookup[index] = &mNodesMaster.back();
-
-        return &mNodesMaster.back();
     }
 
     void buildIncidenceMatrix() const {
         if (mHasIncidenceMatrix) return;
 
-        mIncidenceMatrix.assign(mLargestNodeIndex + 1, std::vector(mEdgesMaster.size(), Connection::Disconnected));
+        mIncidenceMatrix.assign(mNodesMaster.size(), std::vector(mEdgesMaster.size(), Connection::Disconnected));
 
         for (const EdgeRecord& edge : mEdgesMaster) {
             mIncidenceMatrix[edge.from->index][edge.index] = isDirected ? Connection::Out : Connection::Mutual;
@@ -141,7 +130,7 @@ private:
     void buildAdjacencyMatrix() const {
         if (mHasAdjacencyMatrix) return;
 
-        mAdjacencyMatrix.assign(mLargestNodeIndex + 1, std::vector<Weight>(mLargestNodeIndex + 1, 0));
+        mAdjacencyMatrix.assign(mNodesMaster.size(), std::vector<Weight>(mNodesMaster.size(), 0));
 
         for (const EdgeRecord& edge : mEdgesMaster) {
             mAdjacencyMatrix[edge.from->index][edge.to->index] = edge.weight;
@@ -154,8 +143,8 @@ private:
     static void dfsHelper(const NodeRecord* node, std::vector<bool>& visited, std::vector<std::size_t>& dfsOrder) {
         visited[node->index] = true;
         dfsOrder.push_back(node->index);
-        for (EdgeRecord* outEdge : node->outEdges) {
-            NodeRecord* nextNode{outEdge->other(node)};
+        for (const EdgeRecord* outEdge : node->outEdges) {
+            const NodeRecord* nextNode{outEdge->other(node)};
             if (!visited[nextNode->index]) {
                 dfsHelper(nextNode, visited, dfsOrder);
             }
@@ -169,8 +158,8 @@ private:
         dfsWeakOrder.push_back(node->index);
 
         for (auto* list : {&node->inEdges, &node->outEdges}) {
-            for (EdgeRecord* edge : *list) {
-                NodeRecord* nextNode{edge->other(node)};
+            for (const EdgeRecord* edge : *list) {
+                const NodeRecord* nextNode{edge->other(node)};
                 if (!visited[nextNode->index]) {
                     dfsWeakHelper(nextNode, visited, dfsWeakOrder);
                 }
@@ -203,8 +192,8 @@ private:
         nodeLowEntryTime[currNode->index] = time;
         stack.push(currNode->index);
         onStack[currNode->index] = true;
-        for (EdgeRecord* outEdge : currNode->outEdges) {
-            NodeRecord* nextNode{outEdge->other(currNode)};
+        for (const EdgeRecord* outEdge : currNode->outEdges) {
+            const NodeRecord* nextNode{outEdge->other(currNode)};
             if (nodeEntryTime[nextNode->index] == SENTINEL) {
                 dfsSCCHelper(nextNode, components, stack, onStack, time, nodeEntryTime, nodeLowEntryTime);
                 nodeLowEntryTime[currNode->index] = std::min(nodeLowEntryTime[currNode->index],
@@ -230,7 +219,7 @@ private:
         const NodeRecord* startNode{getNode(startIndex)};
         if (!startNode) return {};
 
-        std::vector dist(mLargestNodeIndex + 1, SENTINEL);
+        std::vector dist(mNodesMaster.size(), SENTINEL);
         dist[startNode->index] = 0;
         std::queue<const NodeRecord*> q;
 
@@ -243,8 +232,8 @@ private:
             q.pop();
             if (k != 0 && dist[current->index] >= k) break;
 
-            for (EdgeRecord* outEdge : current->outEdges) {
-                NodeRecord* nextNode{outEdge->other(current)};
+            for (const EdgeRecord* outEdge : current->outEdges) {
+                const NodeRecord* nextNode{outEdge->other(current)};
                 if (dist[nextNode->index] == SENTINEL) {
                     dist[nextNode->index] = dist[current->index] + 1;
                     q.push(nextNode);
@@ -275,9 +264,9 @@ private:
         const std::vector<Weight>& distance,
         const std::vector<const NodeRecord*>& previous) const {
         std::vector<std::vector<std::size_t>> paths;
-        paths.reserve(mLargestNodeIndex + 1);
+        paths.reserve(mNodesMaster.size());
 
-        for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
+        for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
             std::vector<std::size_t> path;
             if (distance[i] != INF) {
                 // if unreachable leave the path empty
@@ -295,8 +284,8 @@ private:
         std::size_t source,
         const std::vector<Weight>* customWeights = nullptr) const {
         const NodeRecord* startNode{getNode(source)};
-        std::vector<Weight> distance(mLargestNodeIndex + 1, INF);
-        std::vector<const NodeRecord*> previous(mLargestNodeIndex + 1, nullptr);
+        std::vector<Weight> distance(mNodesMaster.size(), INF);
+        std::vector<const NodeRecord*> previous(mNodesMaster.size(), nullptr);
         distance[source] = 0;
 
         std::priority_queue<DistanceToNode, std::vector<DistanceToNode>, DistanceToNode> pq;
@@ -323,21 +312,11 @@ private:
         return buildPathsFromPrevious(distance, previous);
     }
 
-public:
-    // this is public, for returning by getters. internal edge (with pointers to nodes) now called EdgeRecord
-    struct Edge {
-        std::size_t from;
-        std::size_t to;
-        Weight weight;
-
-        explicit Edge(const EdgeRecord* edgeRecord)
-            : from{edgeRecord->from->index}, to{edgeRecord->to->index}, weight{edgeRecord->weight} {}
-    };
-
-    explicit Graph(const std::string& filename) {
+    static ParsedGraph parseFile(const std::string& filename) {
         std::ifstream fin{filename};
         if (!fin) throw std::runtime_error("can't open " + filename);
 
+        ParsedGraph parsed;
         std::size_t lineNumber{0};
         auto fail = [&](const std::string& message) {
             throw std::runtime_error(filename + ":" + std::to_string(lineNumber) + ": " + message);
@@ -361,9 +340,19 @@ public:
                 fail("expected header \"directed/undirected weighted/unweighted\"");
             if (direction != "directed" && direction != "undirected") fail("unknown graph type \"" + direction + "\"");
             if (weighting != "weighted" && weighting != "unweighted") fail("unknown weighting \"" + weighting + "\"");
-            isDirected = direction == "directed";
-            isWeighted = weighting == "weighted";
+            parsed.isDirected = direction == "directed";
+            parsed.isWeighted = weighting == "weighted";
         }
+
+        if (!readLine(line)) throw std::runtime_error(filename + ": missing node count");
+        long long nodeCount{0};
+        {
+            std::istringstream in{line};
+            std::string extra;
+            if (!(in >> nodeCount) || (in >> extra) || nodeCount < 1) fail("expected a positive node count");
+        }
+        parsed.nodes.reserve(static_cast<std::size_t>(nodeCount));
+        for (long long i{0}; i < nodeCount; ++i) parsed.nodes.emplace_back(static_cast<std::size_t>(i));
 
         // edges: "from to weight" (weighted) or "from to" (unweighted, every weight is 1)
         while (readLine(line)) {
@@ -371,28 +360,42 @@ public:
             long long from{0}, to{0};
             Weight weight{1};
             std::string extra;
-            if (!(in >> from >> to) || (isWeighted && !(in >> weight)) || (in >> extra))
-                fail(isWeighted ? "expected \"from to weight\"" : "expected \"from to\"");
-            if (from < 0 || to < 0) fail("node labels must be non-negative");
+            if (!(in >> from >> to) || (parsed.isWeighted && !(in >> weight)) || (in >> extra))
+                fail(parsed.isWeighted ? "expected \"from to weight\"" : "expected \"from to\"");
+            if (from < 0 || to < 0 || from >= nodeCount || to >= nodeCount)
+                fail("node labels must be between 0 and N-1");
 
-            NodeRecord* a{addNode(static_cast<std::size_t>(from))};
-            NodeRecord* b{addNode(static_cast<std::size_t>(to))};
-            mEdgesMaster.emplace_back(a, b, mEdgesMaster.size(), weight);
+            NodeRecord& a{parsed.nodes[static_cast<std::size_t>(from)]};
+            NodeRecord& b{parsed.nodes[static_cast<std::size_t>(to)]};
+            parsed.edges.emplace_back(&a, &b, parsed.edges.size(), weight);
 
-            a->outEdges.push_back(&mEdgesMaster.back());
-            b->inEdges.push_back(&mEdgesMaster.back());
-            if (!isDirected && a != b) {
-                b->outEdges.push_back(&mEdgesMaster.back());
-                a->inEdges.push_back(&mEdgesMaster.back());
+            a.outEdges.push_back(&parsed.edges.back());
+            b.inEdges.push_back(&parsed.edges.back());
+            if (!parsed.isDirected && from != to) {
+                b.outEdges.push_back(&parsed.edges.back());
+                a.inEdges.push_back(&parsed.edges.back());
             }
-
-            mLargestNodeIndex = std::max({mLargestNodeIndex, a->index, b->index});
         }
 
-        if (mEdgesMaster.empty()) throw std::runtime_error(filename + ": no edges read");
-
-        for (std::size_t i{0}; i < mLargestNodeIndex; ++i) addNode(i);
+        return parsed;
     }
+
+    explicit Graph(ParsedGraph&& parsed)
+        : isDirected{parsed.isDirected}, isWeighted{parsed.isWeighted},
+          mNodesMaster{std::move(parsed.nodes)}, mEdgesMaster{std::move(parsed.edges)} {}
+
+public:
+    // this is public, for returning by getters. internal edge (with pointers to nodes) now called EdgeRecord
+    struct Edge {
+        std::size_t from;
+        std::size_t to;
+        Weight weight;
+
+        explicit Edge(const EdgeRecord* edgeRecord)
+            : from{edgeRecord->from->index}, to{edgeRecord->to->index}, weight{edgeRecord->weight} {}
+    };
+
+    explicit Graph(const std::string& filename) : Graph(parseFile(filename)) {}
 
     Graph(const Graph&) = delete;
     Graph& operator=(const Graph&) = delete;
@@ -401,7 +404,7 @@ public:
         buildIncidenceMatrix();
 
         std::vector<std::size_t> isolatedNodes;
-        for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
+        for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
             if (std::ranges::all_of(mIncidenceMatrix[i], [](Connection c) { return c == Connection::Disconnected; })) {
                 isolatedNodes.push_back(i);
             }
@@ -413,7 +416,7 @@ public:
         buildIncidenceMatrix();
         std::vector<std::size_t> endpoints;
 
-        for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
+        for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
             std::size_t connectedEdges{0};
             for (std::size_t j{0}; j < mEdgesMaster.size(); ++j) {
                 if (mIncidenceMatrix[i][j] != Connection::Disconnected) ++connectedEdges;
@@ -440,7 +443,7 @@ public:
         const NodeRecord* startNode{getNode(startIndex)};
         if (!startNode) return {};
 
-        std::vector<bool> visited(mLargestNodeIndex + 1, false);
+        std::vector<bool> visited(mNodesMaster.size(), false);
         std::vector<std::size_t> dfsOrder;
         dfsHelper(startNode, visited, dfsOrder);
 
@@ -449,7 +452,7 @@ public:
 
     // if graph is directed, checks weak connectivity
     [[nodiscard]] bool isConnected() const {
-        std::vector<bool> visited(mLargestNodeIndex + 1, false);
+        std::vector<bool> visited(mNodesMaster.size(), false);
         std::vector<std::size_t> dfsWeakOrder;
         dfsWeakHelper(getNode(0), visited, dfsWeakOrder);
         return dfsWeakOrder.size() == mNodesMaster.size();
@@ -459,7 +462,7 @@ public:
         if (!isDirected) throw std::domain_error("graph is undirected, hasCycle() works for directed graphs");
         if (!isConnected()) throw std::domain_error("graph is disconnected, hasCycle() works for connected graphs");
 
-        std::vector marks(mLargestNodeIndex + 1, NodeVisitStatus::Unvisited);
+        std::vector marks(mNodesMaster.size(), NodeVisitStatus::Unvisited);
         std::vector<std::size_t> order;
 
         for (const NodeRecord& node : mNodesMaster) {
@@ -474,10 +477,10 @@ public:
             throw
                 std::domain_error("graph is undirected, getTopologicalOrder() works for directed graphs");
 
-        std::vector marks(mLargestNodeIndex + 1, NodeVisitStatus::Unvisited);
+        std::vector marks(mNodesMaster.size(), NodeVisitStatus::Unvisited);
         std::vector<std::size_t> order;
 
-        for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
+        for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
             const NodeRecord* node{getNode(i)};
             if (marks[node->index] == NodeVisitStatus::Unvisited && dfsCycleHelper(node, marks, order))
                 throw std::domain_error("graph has cycle(s), getTopologicalOrder() works for cycle-less graphs");
@@ -501,10 +504,10 @@ public:
         if (!isDirected) throw std::domain_error(
             "graph is undirected, getTarjanStrongConnect() works for directed graphs");
         std::vector<std::vector<std::size_t>> components;
-        std::vector nodeEntryTime(mLargestNodeIndex + 1, SENTINEL);
-        std::vector nodeLowEntryTime(mLargestNodeIndex + 1, SENTINEL);
+        std::vector nodeEntryTime(mNodesMaster.size(), SENTINEL);
+        std::vector nodeLowEntryTime(mNodesMaster.size(), SENTINEL);
         std::stack<std::size_t> stack;
-        std::vector<char> onStack(mLargestNodeIndex + 1, false);
+        std::vector<char> onStack(mNodesMaster.size(), false);
         std::size_t time{0};
 
         for (const NodeRecord& node : mNodesMaster) {
@@ -526,7 +529,7 @@ public:
             return edgeA->weight < edgeB->weight;
         });
 
-        UnionFind sets{mLargestNodeIndex + 1};
+        UnionFind sets{mNodesMaster.size()};
         std::vector<Edge> tree;
 
         for (const EdgeRecord* edge : sortedEdges) {
@@ -543,7 +546,7 @@ public:
         if (!isConnected() || isDirected || !isWeighted) throw std::domain_error(
             "MST functions work only with connected, undirected and weighted graphs");
         const NodeRecord* start{getNode(0)};
-        std::vector<char> inTree(mLargestNodeIndex + 1, false);
+        std::vector<char> inTree(mNodesMaster.size(), false);
         std::vector<Edge> tree;
         std::priority_queue<EdgeCandidate, std::vector<EdgeCandidate>, EdgeCandidate> candidates;
 
@@ -560,7 +563,7 @@ public:
         };
 
         visit(start);
-        while (!candidates.empty() && tree.size() < mLargestNodeIndex) {
+        while (!candidates.empty() && tree.size() < mNodesMaster.size() - 1) {
             auto [weight, target, edge]{candidates.top()};
             candidates.pop();
             if (inTree[target->index]) continue;
@@ -588,7 +591,7 @@ public:
         if (!isDirected || !isWeighted) throw std::domain_error(
             "Bellman-Ford works only with directed and weighted graphs");
 
-        const std::size_t nodeCount{mLargestNodeIndex + 1};
+        const std::size_t nodeCount{mNodesMaster.size()};
         std::vector<Weight> distance(nodeCount, INF);
         std::vector<const NodeRecord*> previous(nodeCount, nullptr);
         distance[source] = 0;
@@ -622,7 +625,7 @@ public:
         if (!isDirected || !isWeighted) throw std::domain_error(
             "Johnson's algorithm works only with directed and weighted graphs");
 
-        const std::size_t nodeCount{mLargestNodeIndex + 1};
+        const std::size_t nodeCount{mNodesMaster.size()};
         const std::size_t virtualSource{nodeCount};
 
         // Run Bellman-Ford from virtual node q connected to every vertex with a 0-weight edge
@@ -678,7 +681,7 @@ public:
         if (!isDirected || !isWeighted) throw std::domain_error(
             "Roy-Floyd-Warshall works only with directed and weighted graphs");
 
-        const std::size_t nodeCount{mLargestNodeIndex + 1};
+        const std::size_t nodeCount{mNodesMaster.size()};
         std::vector<std::vector<Weight>> dist(nodeCount, std::vector<Weight>(nodeCount, INF));
 
         for (std::size_t i{0}; i < nodeCount; ++i) {
@@ -757,11 +760,11 @@ public:
 
     void printAdjacencyList() const {
         std::cout << "Adjacency List:\n";
-        for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
+        for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
             std::cout << "Node " << i << " adjacent nodes:";
             auto node{getNode(i)};
-            for (EdgeRecord* outEdge : node->outEdges) {
-                NodeRecord* outNode{outEdge->other(node)};
+            for (const EdgeRecord* outEdge : node->outEdges) {
+                const NodeRecord* outNode{outEdge->other(node)};
                 std::cout << " " << outNode->index;
                 if (isWeighted) std::cout << "(" << outEdge->weight << ")";
             }
@@ -774,7 +777,7 @@ public:
         buildIncidenceMatrix();
 
         std::cout << "Incidence Matrix:\n";
-        for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
+        for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
             for (std::size_t j{0}; j < mEdgesMaster.size(); ++j) {
                 const Connection c{mIncidenceMatrix[i][j]};
                 const Weight w{isWeighted ? mEdgesMaster[j].weight : 1};
@@ -788,8 +791,8 @@ public:
         buildAdjacencyMatrix();
 
         std::cout << "Adjacency Matrix:\n";
-        for (std::size_t i{0}; i < mLargestNodeIndex + 1; ++i) {
-            for (std::size_t j{0}; j < mLargestNodeIndex + 1; ++j) {
+        for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
+            for (std::size_t j{0}; j < mNodesMaster.size(); ++j) {
                 std::cout << mAdjacencyMatrix[i][j] << " ";
             }
             std::cout << "\n";
