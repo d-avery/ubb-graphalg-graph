@@ -5,7 +5,11 @@ project(Lab2 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-add_executable(Lab2 main.cpp)
+add_executable(Lab2 main.cpp
+        GraphLab4Impl.cpp
+        GraphLab1Impl.cpp
+        GraphLab2Impl.cpp
+        GraphLab3Impl.cpp)
 
 target_include_directories(Lab2 PRIVATE "/home/david/Documents/UBB/DSA Libraries")
 
