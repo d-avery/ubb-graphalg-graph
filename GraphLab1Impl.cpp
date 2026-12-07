@@ -2,6 +2,13 @@
 Gadalean David, gdim2533, 521/1, Graph.cpp
 Graph class implementation, Lab 1: basics + undirected graph
 */
+#include <iostream>
+#include <fstream>
+#include <sstream>
+#include <queue>
+#include <stdexcept>
+#include <algorithm>
+#include <utility>
 #include "Graph.h"
 
 const Graph::NodeRecord* Graph::getNode(std::size_t index) const {

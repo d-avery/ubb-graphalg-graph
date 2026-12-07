@@ -2,6 +2,9 @@
 Gadalean David, gdim2533, 521/1, Graph.cpp
 Graph class implementation, Lab 2: directed graphs + traversal
 */
+#include <stdexcept>
+#include <algorithm>
+#include <stack>
 #include "Graph.h"
 
 void Graph::dfsWeakHelper(const NodeRecord* node, std::vector<bool>& visited, std::vector<std::size_t>& dfsWeakOrder) {

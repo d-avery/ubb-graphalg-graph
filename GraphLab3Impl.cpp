@@ -2,6 +2,12 @@
 Gadalean David, gdim2533, 521/1, GraphLab3Impl.cpp
 Graph class implementation, Lab 3: weighted graphs + MSTs + shortest paths
 */
+#include <queue>
+#include <stdexcept>
+#include <algorithm>
+#include <utility>
+#include <iterator>
+#include "UnionFind.h"
 #include "Graph.h"
 
 std::vector<std::vector<std::size_t>> Graph::buildPathsFromPrevious(const std::vector<Weight>& distance, const std::vector<const NodeRecord*>& previous) const {
