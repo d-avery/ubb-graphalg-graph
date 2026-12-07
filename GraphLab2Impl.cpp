@@ -21,8 +21,7 @@ void Graph::dfsWeakHelper(const NodeRecord* node, std::vector<bool>& visited, st
     }
 }
 
-bool Graph::dfsCycleHelper(const NodeRecord* node, std::vector<NodeVisitStatus>& marks,
-                           std::vector<std::size_t>& finishOrder) {
+bool Graph::dfsCycleHelper(const NodeRecord* node, std::vector<NodeVisitStatus>& marks, std::vector<std::size_t>& finishOrder) {
     marks[node->index] = NodeVisitStatus::InProgress;
     bool cycle{false};
     for (const EdgeRecord* outEdge : node->outEdges) {
@@ -49,11 +48,9 @@ void Graph::dfsSCCHelper(const NodeRecord* currNode, std::vector<std::vector<std
         const NodeRecord* nextNode{outEdge->other(currNode)};
         if (nodeEntryTime[nextNode->index] == SENTINEL) {
             dfsSCCHelper(nextNode, components, stack, onStack, time, nodeEntryTime, nodeLowEntryTime);
-            nodeLowEntryTime[currNode->index] = std::min(nodeLowEntryTime[currNode->index],
-                                                         nodeLowEntryTime[nextNode->index]);
+            nodeLowEntryTime[currNode->index] = std::min(nodeLowEntryTime[currNode->index], nodeLowEntryTime[nextNode->index]);
         } else if (nodeEntryTime[nextNode->index] < nodeEntryTime[currNode->index] && onStack[nextNode->index]) {
-            nodeLowEntryTime[currNode->index] = std::min(nodeLowEntryTime[currNode->index],
-                                                         nodeEntryTime[nextNode->index]);
+            nodeLowEntryTime[currNode->index] = std::min(nodeLowEntryTime[currNode->index], nodeEntryTime[nextNode->index]);
         }
     }
     if (nodeLowEntryTime[currNode->index] == nodeEntryTime[currNode->index]) {
@@ -72,9 +69,7 @@ std::vector<std::size_t> Graph::getKthOrderNeighbors(std::size_t startIndex, std
 }
 
 std::vector<std::vector<std::size_t>> Graph::getTarjanStrongConnect() const {
-    if (!isDirected)
-        throw std::domain_error(
-            "graph is undirected, getTarjanStrongConnect() works for directed graphs");
+    if (!isDirected) throw std::domain_error("graph is undirected, getTarjanStrongConnect() works for directed graphs");
     std::vector<std::vector<std::size_t>> components;
     std::vector nodeEntryTime(mNodesMaster.size(), SENTINEL);
     std::vector nodeLowEntryTime(mNodesMaster.size(), SENTINEL);
@@ -90,8 +85,6 @@ std::vector<std::vector<std::size_t>> Graph::getTarjanStrongConnect() const {
 
     return components;
 }
-
-
 
 bool Graph::isConnected() const {
     std::vector<bool> visited(mNodesMaster.size(), false);
@@ -115,17 +108,16 @@ bool Graph::hasCycle() const {
 }
 
 std::vector<std::size_t> Graph::getTopologicalOrder() const {
-    if (!isDirected)
-        throw
-            std::domain_error("graph is undirected, getTopologicalOrder() works for directed graphs");
+    if (!isDirected) throw std::domain_error("graph is undirected, getTopologicalOrder() works for directed graphs");
 
     std::vector marks(mNodesMaster.size(), NodeVisitStatus::Unvisited);
     std::vector<std::size_t> order;
 
     for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
         const NodeRecord* node{getNode(i)};
-        if (marks[node->index] == NodeVisitStatus::Unvisited && dfsCycleHelper(node, marks, order))
+        if (marks[node->index] == NodeVisitStatus::Unvisited && dfsCycleHelper(node, marks, order)) {
             throw std::domain_error("graph has cycle(s), getTopologicalOrder() works for cycle-less graphs");
+        }
     }
 
     std::ranges::reverse(order);

@@ -16,9 +16,7 @@ class Graph {
 public:
     using Weight = long long;
     static constexpr auto INF{std::numeric_limits<Weight>::max()};
-    ///
-    /// PUBLIC METHODS==================================================================
-    /// LAB 1 START
+
     // public edge struct for returning by getters
     struct Edge {
         std::size_t from;
@@ -28,6 +26,10 @@ public:
         explicit Edge(const EdgeRecord* edgeRecord)
             : from{edgeRecord->from->index}, to{edgeRecord->to->index}, weight{edgeRecord->weight} {}
     };
+
+    ///
+    /// PUBLIC METHODS==================================================================
+    /// LAB 1 START
 
     explicit Graph(const std::string& filename);
 
@@ -55,9 +57,11 @@ public:
     void printDFS(std::size_t startIndex) const;
 
     void printBFS(std::size_t startIndex) const;
+
     /// LAB 1 END
     /// PUBLIC METHODS==================================================================
     /// LAB 2 START
+
     [[nodiscard]] std::size_t getInDegree(std::size_t index) const;
 
     [[nodiscard]] std::size_t getOutDegree(std::size_t index) const;
@@ -72,9 +76,11 @@ public:
     [[nodiscard]] std::vector<std::size_t> getTopologicalOrder() const;
 
     [[nodiscard]] std::vector<std::vector<std::size_t>> getTarjanStrongConnect() const;
+
     /// LAB 2 END
     /// PUBLIC METHODS==================================================================
     /// LAB 3 START
+
     [[nodiscard]] std::vector<Edge> getMSTKruskal() const;
 
     [[nodiscard]] std::vector<Edge> getMSTPrim() const;
@@ -90,6 +96,7 @@ public:
     [[nodiscard]] Weight getPathLength(const std::vector<std::size_t>& path) const;
 
     [[nodiscard]] Weight getPathLength(std::size_t node, const std::vector<std::size_t>& path) const;
+
     /// LAB 3 END
     /// PUBLIC METHODS==================================================================
     /// LAB 4 START
@@ -123,10 +130,6 @@ private:
     const std::vector<NodeRecord> mNodesMaster{};
     const std::deque<EdgeRecord> mEdgesMaster{};
 
-    // adjacency list is now represented by storing in- and out-edges for each node
-    // so it works with directed graphs and allows for easy edge data member access!!!
-    // no need for mHasAdjacencyList, it is built in the constructor. if THAT fails we've got bigger problems
-
     enum class Connection : int {
         Disconnected = 0,
         Out          = -1,
@@ -139,9 +142,11 @@ private:
 
     mutable std::vector<std::vector<Weight>> mAdjacencyMatrix{};
     mutable bool mHasAdjacencyMatrix{false};
+
     ///
     /// PRIVATE HELPERS=================================================================
     /// LAB 1 START
+
     const NodeRecord* getNode(std::size_t index) const;
 
     struct ParsedGraph {
@@ -166,9 +171,11 @@ private:
     std::vector<std::size_t> bfsHelper(std::size_t startIndex, std::size_t k = 0) const;
 
     std::size_t getDegreeHelper(std::size_t index, Connection mode) const;
+
     /// LAB 1 END
     /// PRIVATE HELPERS=================================================================
     /// LAB 2 START
+
     // direction-ignoring DFS traversal for checking connectivity (weak connectivity for directed graphs)
     static void dfsWeakHelper(const NodeRecord* node, std::vector<bool>& visited, std::vector<std::size_t>& dfsWeakOrder);
 
@@ -185,9 +192,11 @@ private:
     static void dfsSCCHelper(const NodeRecord* currNode, std::vector<std::vector<std::size_t>>& components,
                              std::stack<std::size_t>& stack, std::vector<char>& onStack, std::size_t& time,
                              std::vector<std::size_t>& nodeEntryTime, std::vector<std::size_t>& nodeLowEntryTime); // and a partridge in a pear tree
+
     /// LAB 2 END
     /// PRIVATE HELPERS=================================================================
     /// LAB 3 START
+
     // used in Prim MST algorithm
     struct EdgeCandidate {
         Weight weight;
@@ -212,6 +221,7 @@ private:
     std::vector<std::vector<std::size_t>> buildPathsFromPrevious(const std::vector<Weight>& distance, const std::vector<const NodeRecord*>& previous) const;
 
     std::vector<std::vector<std::size_t>> dijkstraHelper(std::size_t source, const std::vector<Weight>* customWeights = nullptr) const;
+
     /// LAB 3 END
     /// PRIVATE HELPERS=================================================================
     /// LAB 4 START

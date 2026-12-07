@@ -54,7 +54,6 @@ void Graph::dfsHelper(const NodeRecord* node, std::vector<bool>& visited, std::v
 }
 
 
-
 std::vector<std::size_t> Graph::bfsHelper(std::size_t startIndex, std::size_t k) const {
     const NodeRecord* startNode{getNode(startIndex)};
     if (!startNode) return {};
@@ -85,9 +84,7 @@ std::vector<std::size_t> Graph::bfsHelper(std::size_t startIndex, std::size_t k)
 }
 
 std::size_t Graph::getDegreeHelper(std::size_t index, Connection mode) const {
-    if (mode == Connection::Mutual && isDirected)
-        throw std::domain_error(
-            "graph is directed, use getInDegree() or getOutDegree()");
+    if (mode == Connection::Mutual && isDirected) throw std::domain_error("graph is directed, use getInDegree() or getOutDegree()");
     if (mode != Connection::Mutual && !isDirected) throw std::domain_error("graph is undirected, use getDegree()");
     buildIncidenceMatrix();
 
@@ -101,16 +98,17 @@ std::size_t Graph::getDegreeHelper(std::size_t index, Connection mode) const {
 }
 
 
-
 Graph::ParsedGraph Graph::parseFile(const std::string& filename) {
     std::ifstream fin{filename};
     if (!fin) throw std::runtime_error("can't open " + filename);
 
     ParsedGraph parsed;
     std::size_t lineNumber{0};
+
     auto fail = [&](const std::string& message) {
         throw std::runtime_error(filename + ":" + std::to_string(lineNumber) + ": " + message);
     };
+
     // next non-blank line; false at end of file
     auto readLine = [&](std::string& line) {
         while (std::getline(fin, line)) {
@@ -126,8 +124,7 @@ Graph::ParsedGraph Graph::parseFile(const std::string& filename) {
     {
         std::istringstream in{line};
         std::string direction, weighting, extra;
-        if (!(in >> direction >> weighting) || (in >> extra))
-            fail("expected header \"directed/undirected weighted/unweighted\"");
+        if (!(in >> direction >> weighting) || (in >> extra)) fail("expected header \"directed/undirected weighted/unweighted\"");
         if (direction != "directed" && direction != "undirected") fail("unknown graph type \"" + direction + "\"");
         if (weighting != "weighted" && weighting != "unweighted") fail("unknown weighting \"" + weighting + "\"");
         parsed.isDirected = direction == "directed";
@@ -225,11 +222,9 @@ std::vector<std::size_t> Graph::getDFS(std::size_t startIndex) const {
     return dfsOrder;
 }
 
-
 std::vector<std::size_t> Graph::getBFS(std::size_t startIndex) const {
     return bfsHelper(startIndex);
 }
-
 
 void Graph::printEdges() const {
     for (const EdgeRecord& edge : mEdgesMaster) {

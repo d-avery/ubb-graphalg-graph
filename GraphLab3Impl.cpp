@@ -59,9 +59,7 @@ std::vector<std::vector<std::size_t>> Graph::dijkstraHelper(std::size_t source, 
 }
 
 std::vector<Graph::Edge> Graph::getMSTKruskal() const {
-    if (!isConnected() || isDirected || !isWeighted)
-        throw std::domain_error(
-            "MST functions work only with connected, undirected and weighted graphs");
+    if (!isConnected() || isDirected || !isWeighted) throw std::domain_error("MST functions work only with connected, undirected and weighted graphs");
     std::vector<const EdgeRecord*> sortedEdges;
     std::ranges::transform(mEdgesMaster, std::back_inserter(sortedEdges),
                            [](const EdgeRecord& edge) { return &edge; });
@@ -83,9 +81,7 @@ std::vector<Graph::Edge> Graph::getMSTKruskal() const {
 }
 
 std::vector<Graph::Edge> Graph::getMSTPrim() const {
-    if (!isConnected() || isDirected || !isWeighted)
-        throw std::domain_error(
-            "MST functions work only with connected, undirected and weighted graphs");
+    if (!isConnected() || isDirected || !isWeighted) throw std::domain_error("MST functions work only with connected, undirected and weighted graphs");
     const NodeRecord* start{getNode(0)};
     std::vector<char> inTree(mNodesMaster.size(), false);
     std::vector<Edge> tree;
@@ -129,9 +125,7 @@ std::vector<std::vector<std::size_t>> Graph::getShortestPathsDijkstra(std::size_
 std::vector<std::vector<std::size_t>> Graph::getShortestPathsBellmanFord(std::size_t source) const {
     const NodeRecord* startNode{getNode(source)};
     if (!startNode) throw std::out_of_range("node does not exist");
-    if (!isDirected || !isWeighted)
-        throw std::domain_error(
-            "Bellman-Ford works only with directed and weighted graphs");
+    if (!isDirected || !isWeighted) throw std::domain_error("Bellman-Ford works only with directed and weighted graphs");
 
     const std::size_t nodeCount{mNodesMaster.size()};
     std::vector<Weight> distance(nodeCount, INF);
@@ -155,18 +149,14 @@ std::vector<std::vector<std::size_t>> Graph::getShortestPathsBellmanFord(std::si
     for (const EdgeRecord& edge : mEdgesMaster) {
         const std::size_t u{edge.from->index};
         const std::size_t v{edge.to->index};
-        if (distance[u] != INF && distance[v] > distance[u] + edge.weight) {
-            throw std::domain_error("graph contains a negative cycle reachable from source");
-        }
+        if (distance[u] != INF && distance[v] > distance[u] + edge.weight) throw std::domain_error("graph contains a negative cycle reachable from source");
     }
 
     return buildPathsFromPrevious(distance, previous);
 }
 
 std::vector<std::vector<std::vector<std::size_t>>> Graph::getAllPairsShortestPathsJohnson() const {
-    if (!isDirected || !isWeighted)
-        throw std::domain_error(
-            "Johnson's algorithm works only with directed and weighted graphs");
+    if (!isDirected || !isWeighted) throw std::domain_error("Johnson's algorithm works only with directed and weighted graphs");
 
     const std::size_t nodeCount{mNodesMaster.size()};
     const std::size_t virtualSource{nodeCount};
@@ -199,9 +189,7 @@ std::vector<std::vector<std::vector<std::size_t>>> Graph::getAllPairsShortestPat
     for (const EdgeRecord& edge : mEdgesMaster) {
         const std::size_t u{edge.from->index};
         const std::size_t v{edge.to->index};
-        if (h[u] != INF && h[v] > h[u] + edge.weight) {
-            throw std::domain_error("graph contains a negative-weight cycle");
-        }
+        if (h[u] != INF && h[v] > h[u] + edge.weight) throw std::domain_error("graph contains a negative-weight cycle");
     }
 
     // reweight edges
@@ -221,9 +209,7 @@ std::vector<std::vector<std::vector<std::size_t>>> Graph::getAllPairsShortestPat
 }
 
 std::vector<std::vector<Graph::Weight>> Graph::getDistanceMatrixRoyFloydWarshall() const {
-    if (!isDirected || !isWeighted)
-        throw std::domain_error(
-            "Roy-Floyd-Warshall works only with directed and weighted graphs");
+    if (!isDirected || !isWeighted) throw std::domain_error("Roy-Floyd-Warshall works only with directed and weighted graphs");
 
     const std::size_t nodeCount{mNodesMaster.size()};
     std::vector<std::vector<Weight>> dist(nodeCount, std::vector<Weight>(nodeCount, INF));
@@ -251,9 +237,7 @@ std::vector<std::vector<Graph::Weight>> Graph::getDistanceMatrixRoyFloydWarshall
     }
 
     for (std::size_t i{0}; i < nodeCount; ++i) {
-        if (dist[i][i] < 0) {
-            throw std::domain_error("graph contains a negative-weight cycle");
-        }
+        if (dist[i][i] < 0) throw std::domain_error("graph contains a negative-weight cycle");
     }
 
     return dist;
@@ -275,9 +259,7 @@ Graph::Weight Graph::getPathLength(const std::vector<std::size_t>& path) const {
             }
         }
 
-        if (minEdgeWeight == INF) {
-            throw std::domain_error("invalid path: no edge between consecutive nodes");
-        }
+        if (minEdgeWeight == INF) throw std::domain_error("invalid path: no edge between consecutive nodes");
         totalLength += minEdgeWeight;
     }
 
@@ -287,9 +269,7 @@ Graph::Weight Graph::getPathLength(const std::vector<std::size_t>& path) const {
 Graph::Weight Graph::getPathLength(std::size_t node, const std::vector<std::size_t>& path) const {
     if (!getNode(node)) throw std::out_of_range("node does not exist");
     if (path.empty()) return INF;
-    if (path.front() != node && path.back() != node) {
-        throw std::domain_error("path does not start or end at the specified node");
-    }
+    if (path.front() != node && path.back() != node) throw std::domain_error("path does not start or end at the specified node");
 
     return getPathLength(path);
 }
