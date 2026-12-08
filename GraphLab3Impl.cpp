@@ -10,54 +10,6 @@ Graph class implementation, Lab 3: weighted graphs + MSTs + shortest paths
 #include "UnionFind.h"
 #include "Graph.h"
 
-std::vector<std::vector<std::size_t>> Graph::buildPathsFromPrevious(const std::vector<Weight>& distance, const std::vector<const NodeRecord*>& previous) const {
-    std::vector<std::vector<std::size_t>> paths;
-    paths.reserve(mNodesMaster.size());
-
-    for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
-        std::vector<std::size_t> path;
-        if (distance[i] != INF) {
-            // if unreachable leave the path empty
-            for (const NodeRecord* node{getNode(i)}; node; node = previous[node->index])
-                path.push_back(node->index);
-            std::ranges::reverse(path);
-        }
-        paths.push_back(std::move(path));
-    }
-
-    return paths;
-}
-
-std::vector<std::vector<std::size_t>> Graph::dijkstraHelper(std::size_t source, const std::vector<Weight>* customWeights) const {
-    const NodeRecord* startNode{getNode(source)};
-    std::vector<Weight> distance(mNodesMaster.size(), INF);
-    std::vector<const NodeRecord*> previous(mNodesMaster.size(), nullptr);
-    distance[source] = 0;
-
-    std::priority_queue<DistanceToNode, std::vector<DistanceToNode>, DistanceToNode> pq;
-    pq.push({0, startNode});
-
-    while (!pq.empty()) {
-        auto [currDistance, curr]{pq.top()};
-        pq.pop();
-
-        if (currDistance > distance[curr->index]) continue; // skip if entry is stale in priority queue
-
-        for (const EdgeRecord* edge : curr->outEdges) {
-            const NodeRecord* neighbor{edge->other(curr)};
-            Weight edgeWeight{customWeights ? (*customWeights)[edge->index] : edge->weight};
-            Weight newDistance{distance[curr->index] + edgeWeight};
-            if (distance[neighbor->index] > newDistance) {
-                distance[neighbor->index] = newDistance;
-                previous[neighbor->index] = curr;
-                pq.push({newDistance, neighbor});
-            }
-        }
-    }
-
-    return buildPathsFromPrevious(distance, previous);
-}
-
 std::vector<Graph::Edge> Graph::getMSTKruskal() const {
     if (!isConnected() || mIsDirected || !mIsWeighted) throw std::domain_error("MST functions work only with connected, undirected and weighted graphs");
     std::vector<const EdgeRecord*> sortedEdges;
@@ -161,7 +113,7 @@ std::vector<std::vector<std::vector<std::size_t>>> Graph::getAllPairsShortestPat
     const std::size_t nodeCount{mNodesMaster.size()};
     const std::size_t virtualSource{nodeCount};
 
-    // Run Bellman-Ford from virtual node q connected to every vertex with a 0-weight edge
+    // run Bellman-Ford from virtual node q connected to every vertex with a 0-weight edge
     std::vector<Weight> h(nodeCount + 1, INF);
     h[virtualSource] = 0;
 
@@ -272,4 +224,52 @@ Graph::Weight Graph::getPathLength(std::size_t node, const std::vector<std::size
     if (path.front() != node && path.back() != node) throw std::domain_error("path does not start or end at the specified node");
 
     return getPathLength(path);
+}
+
+std::vector<std::vector<std::size_t>> Graph::buildPathsFromPrevious(const std::vector<Weight>& distance, const std::vector<const NodeRecord*>& previous) const {
+    std::vector<std::vector<std::size_t>> paths;
+    paths.reserve(mNodesMaster.size());
+
+    for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
+        std::vector<std::size_t> path;
+        if (distance[i] != INF) {
+            // if unreachable leave the path empty
+            for (const NodeRecord* node{getNode(i)}; node; node = previous[node->index])
+                path.push_back(node->index);
+            std::ranges::reverse(path);
+        }
+        paths.push_back(std::move(path));
+    }
+
+    return paths;
+}
+
+std::vector<std::vector<std::size_t>> Graph::dijkstraHelper(std::size_t source, const std::vector<Weight>* customWeights) const {
+    const NodeRecord* startNode{getNode(source)};
+    std::vector<Weight> distance(mNodesMaster.size(), INF);
+    std::vector<const NodeRecord*> previous(mNodesMaster.size(), nullptr);
+    distance[source] = 0;
+
+    std::priority_queue<DistanceToNode, std::vector<DistanceToNode>, DistanceToNode> pq;
+    pq.push({0, startNode});
+
+    while (!pq.empty()) {
+        auto [currDistance, curr]{pq.top()};
+        pq.pop();
+
+        if (currDistance > distance[curr->index]) continue; // skip if entry is stale in priority queue
+
+        for (const EdgeRecord* edge : curr->outEdges) {
+            const NodeRecord* neighbor{edge->other(curr)};
+            Weight edgeWeight{customWeights ? (*customWeights)[edge->index] : edge->weight};
+            Weight newDistance{distance[curr->index] + edgeWeight};
+            if (distance[neighbor->index] > newDistance) {
+                distance[neighbor->index] = newDistance;
+                previous[neighbor->index] = curr;
+                pq.push({newDistance, neighbor});
+            }
+        }
+    }
+
+    return buildPathsFromPrevious(distance, previous);
 }

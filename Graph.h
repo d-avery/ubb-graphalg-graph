@@ -236,4 +236,7 @@ private:
     /// LAB 3 END
     /// PRIVATE HELPERS=================================================================
     /// LAB 4 START
+
+    // only for undirected graphs
+    static bool dfsUndirectedCycleHelper(const NodeRecord* node, const EdgeRecord* cameBy, std::vector<char>& visited);
 };

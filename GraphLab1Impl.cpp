@@ -11,92 +11,133 @@ Graph class implementation, Lab 1: basics + undirected graph
 #include <utility>
 #include "Graph.h"
 
+Graph::Graph(const std::string& filename) : Graph(parseFile(filename)) {}
+
+std::vector<std::size_t> Graph::getIsolatedNodes() const {
+    buildIncidenceMatrix();
+
+    std::vector<std::size_t> isolatedNodes;
+    for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
+        if (std::ranges::all_of(mIncidenceMatrix[i], [](Connection c) { return c == Connection::Disconnected; })) {
+            isolatedNodes.push_back(i);
+        }
+    }
+    return isolatedNodes;
+}
+
+std::vector<std::size_t> Graph::getEndpoints() const {
+    buildIncidenceMatrix();
+    std::vector<std::size_t> endpoints;
+
+    for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
+        std::size_t connectedEdges{0};
+        for (std::size_t j{0}; j < mEdgesMaster.size(); ++j) {
+            if (mIncidenceMatrix[i][j] != Connection::Disconnected) ++connectedEdges;
+        }
+        if (connectedEdges == 1) endpoints.push_back(i);
+    }
+
+    return endpoints;
+}
+
+std::size_t Graph::getDegree(std::size_t index) const {
+    return getDegreeHelper(index, Connection::Mutual);
+}
+
+
+std::vector<std::size_t> Graph::getDFS(std::size_t startIndex) const {
+    const NodeRecord* startNode{getNode(startIndex)};
+    if (!startNode) return {};
+
+    std::vector<bool> visited(mNodesMaster.size(), false);
+    std::vector<std::size_t> dfsOrder;
+    dfsHelper(startNode, visited, dfsOrder);
+
+    return dfsOrder;
+}
+
+std::vector<std::size_t> Graph::getBFS(std::size_t startIndex) const {
+    return bfsHelper(startIndex);
+}
+
+
+void Graph::printEdges() const {
+    for (const EdgeRecord& edge : mEdgesMaster) {
+        std::cout << edge.from->index << ' ' << edge.to->index;
+        if (mIsWeighted) std::cout << ' ' << edge.weight;
+        std::cout << '\n';
+    }
+}
+
+void Graph::printAdjacencyList() const {
+    std::cout << "Adjacency List:\n";
+    for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
+        std::cout << "Node " << i << " adjacent nodes:";
+        auto node{getNode(i)};
+        for (const EdgeRecord* outEdge : node->outEdges) {
+            const NodeRecord* outNode{outEdge->other(node)};
+            std::cout << " " << outNode->index;
+            if (mIsWeighted) std::cout << "(" << outEdge->weight << ")";
+        }
+
+        std::cout << "\n";
+    }
+}
+
+void Graph::printIncidenceMatrix() const {
+    buildIncidenceMatrix();
+
+    std::cout << "Incidence Matrix:\n";
+    for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
+        for (std::size_t j{0}; j < mEdgesMaster.size(); ++j) {
+            const Connection c{mIncidenceMatrix[i][j]};
+            const Weight w{mIsWeighted ? mEdgesMaster[j].weight : 1};
+            std::cout << (c == Connection::Mutual ? w : static_cast<Weight>(c) * w) << " ";
+        }
+        std::cout << "\n";
+    }
+}
+
+void Graph::printAdjacencyMatrix() const {
+    buildAdjacencyMatrix();
+
+    std::cout << "Adjacency Matrix:\n";
+    for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
+        for (std::size_t j{0}; j < mNodesMaster.size(); ++j) {
+            std::cout << mAdjacencyMatrix[i][j] << " ";
+        }
+        std::cout << "\n";
+    }
+}
+
+void Graph::printDFS(std::size_t startIndex) const {
+    std::cout << "DFS traversal from node " << startIndex << ":";
+    for (auto index : getDFS(startIndex)) {
+        std::cout << " " << index;
+    }
+    std::cout << "\n";
+}
+
+void Graph::printBFS(std::size_t startIndex) const {
+    std::cout << "BFS traversal from node " << startIndex << ":";
+    for (auto index : getBFS(startIndex)) {
+        std::cout << " " << index;
+    }
+    std::cout << "\n";
+}
+
+std::size_t Graph::getInDegree(std::size_t index) const {
+    return getDegreeHelper(index, Connection::In);
+}
+
+std::size_t Graph::getOutDegree(std::size_t index) const {
+    return getDegreeHelper(index, Connection::Out);
+}
+
 const Graph::NodeRecord* Graph::getNode(std::size_t index) const {
     if (index < mNodesMaster.size()) return &mNodesMaster[index];
     return nullptr;
 }
-
-void Graph::buildIncidenceMatrix() const {
-    if (mHasIncidenceMatrix) return;
-
-    mIncidenceMatrix.assign(mNodesMaster.size(), std::vector(mEdgesMaster.size(), Connection::Disconnected));
-
-    for (const EdgeRecord& edge : mEdgesMaster) {
-        mIncidenceMatrix[edge.from->index][edge.index] = mIsDirected ? Connection::Out : Connection::Mutual;
-        mIncidenceMatrix[edge.to->index][edge.index] = mIsDirected ? Connection::In : Connection::Mutual;
-    }
-
-    mHasIncidenceMatrix = true;
-}
-
-void Graph::buildAdjacencyMatrix() const {
-    if (mHasAdjacencyMatrix) return;
-
-    mAdjacencyMatrix.assign(mNodesMaster.size(), std::vector<Weight>(mNodesMaster.size(), 0));
-
-    for (const EdgeRecord& edge : mEdgesMaster) {
-        mAdjacencyMatrix[edge.from->index][edge.to->index] = edge.weight;
-        if (!mIsDirected) mAdjacencyMatrix[edge.to->index][edge.from->index] = edge.weight;
-    }
-
-    mHasAdjacencyMatrix = true;
-}
-
-void Graph::dfsHelper(const NodeRecord* node, std::vector<bool>& visited, std::vector<std::size_t>& dfsOrder) {
-    visited[node->index] = true;
-    dfsOrder.push_back(node->index);
-    for (const EdgeRecord* outEdge : node->outEdges) {
-        const NodeRecord* nextNode{outEdge->other(node)};
-        if (!visited[nextNode->index]) {
-            dfsHelper(nextNode, visited, dfsOrder);
-        }
-    }
-}
-
-
-std::vector<std::size_t> Graph::bfsHelper(std::size_t startIndex, std::size_t k) const {
-    const NodeRecord* startNode{getNode(startIndex)};
-    if (!startNode) return {};
-
-    std::vector dist(mNodesMaster.size(), SENTINEL);
-    dist[startNode->index] = 0;
-    std::queue<const NodeRecord*> q;
-
-    q.push(startNode);
-
-    std::vector<std::size_t> result;
-    if (k == 0) result.push_back(startIndex);
-    while (!q.empty()) {
-        const NodeRecord* current{q.front()};
-        q.pop();
-        if (k != 0 && dist[current->index] >= k) break;
-
-        for (const EdgeRecord* outEdge : current->outEdges) {
-            const NodeRecord* nextNode{outEdge->other(current)};
-            if (dist[nextNode->index] == SENTINEL) {
-                dist[nextNode->index] = dist[current->index] + 1;
-                q.push(nextNode);
-                if (k == 0 || dist[nextNode->index] == k) result.push_back(nextNode->index);
-            }
-        }
-    }
-    return result;
-}
-
-std::size_t Graph::getDegreeHelper(std::size_t index, Connection mode) const {
-    if (mode == Connection::Mutual && mIsDirected) throw std::domain_error("graph is directed, use getInDegree() or getOutDegree()");
-    if (mode != Connection::Mutual && !mIsDirected) throw std::domain_error("graph is undirected, use getDegree()");
-    buildIncidenceMatrix();
-
-    std::size_t degree{0};
-
-    for (std::size_t j{0}; j < mEdgesMaster.size(); ++j) {
-        if (mIncidenceMatrix.at(index)[j] == mode) ++degree;
-    }
-
-    return degree;
-}
-
 
 Graph::ParsedGraph Graph::parseFile(const std::string& filename) {
     std::ifstream fin{filename};
@@ -170,123 +211,82 @@ Graph::ParsedGraph Graph::parseFile(const std::string& filename) {
 Graph::Graph(ParsedGraph&& parsed) : mIsDirected{parsed.isDirected}, mIsWeighted{parsed.isWeighted},
                                      mNodesMaster{std::move(parsed.nodes)}, mEdgesMaster{std::move(parsed.edges)} {}
 
-Graph::Graph(const std::string& filename) : Graph(parseFile(filename)) {}
+void Graph::buildIncidenceMatrix() const {
+    if (mHasIncidenceMatrix) return;
 
-std::vector<std::size_t> Graph::getIsolatedNodes() const {
-    buildIncidenceMatrix();
+    mIncidenceMatrix.assign(mNodesMaster.size(), std::vector(mEdgesMaster.size(), Connection::Disconnected));
 
-    std::vector<std::size_t> isolatedNodes;
-    for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
-        if (std::ranges::all_of(mIncidenceMatrix[i], [](Connection c) { return c == Connection::Disconnected; })) {
-            isolatedNodes.push_back(i);
-        }
-    }
-    return isolatedNodes;
-}
-
-std::vector<std::size_t> Graph::getEndpoints() const {
-    buildIncidenceMatrix();
-    std::vector<std::size_t> endpoints;
-
-    for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
-        std::size_t connectedEdges{0};
-        for (std::size_t j{0}; j < mEdgesMaster.size(); ++j) {
-            if (mIncidenceMatrix[i][j] != Connection::Disconnected) ++connectedEdges;
-        }
-        if (connectedEdges == 1) endpoints.push_back(i);
+    for (const EdgeRecord& edge : mEdgesMaster) {
+        mIncidenceMatrix[edge.from->index][edge.index] = mIsDirected ? Connection::Out : Connection::Mutual;
+        mIncidenceMatrix[edge.to->index][edge.index] = mIsDirected ? Connection::In : Connection::Mutual;
     }
 
-    return endpoints;
+    mHasIncidenceMatrix = true;
 }
 
-std::size_t Graph::getDegree(std::size_t index) const {
-    return getDegreeHelper(index, Connection::Mutual);
+void Graph::buildAdjacencyMatrix() const {
+    if (mHasAdjacencyMatrix) return;
+
+    mAdjacencyMatrix.assign(mNodesMaster.size(), std::vector<Weight>(mNodesMaster.size(), 0));
+
+    for (const EdgeRecord& edge : mEdgesMaster) {
+        mAdjacencyMatrix[edge.from->index][edge.to->index] = edge.weight;
+        if (!mIsDirected) mAdjacencyMatrix[edge.to->index][edge.from->index] = edge.weight;
+    }
+
+    mHasAdjacencyMatrix = true;
 }
 
-std::size_t Graph::getInDegree(std::size_t index) const {
-    return getDegreeHelper(index, Connection::In);
+void Graph::dfsHelper(const NodeRecord* node, std::vector<bool>& visited, std::vector<std::size_t>& dfsOrder) {
+    visited[node->index] = true;
+    dfsOrder.push_back(node->index);
+    for (const EdgeRecord* outEdge : node->outEdges) {
+        const NodeRecord* nextNode{outEdge->other(node)};
+        if (!visited[nextNode->index]) {
+            dfsHelper(nextNode, visited, dfsOrder);
+        }
+    }
 }
 
-std::size_t Graph::getOutDegree(std::size_t index) const {
-    return getDegreeHelper(index, Connection::Out);
-}
-
-std::vector<std::size_t> Graph::getDFS(std::size_t startIndex) const {
+std::vector<std::size_t> Graph::bfsHelper(std::size_t startIndex, std::size_t k) const {
     const NodeRecord* startNode{getNode(startIndex)};
     if (!startNode) return {};
 
-    std::vector<bool> visited(mNodesMaster.size(), false);
-    std::vector<std::size_t> dfsOrder;
-    dfsHelper(startNode, visited, dfsOrder);
+    std::vector dist(mNodesMaster.size(), SENTINEL);
+    dist[startNode->index] = 0;
+    std::queue<const NodeRecord*> q;
 
-    return dfsOrder;
-}
+    q.push(startNode);
 
-std::vector<std::size_t> Graph::getBFS(std::size_t startIndex) const {
-    return bfsHelper(startIndex);
-}
+    std::vector<std::size_t> result;
+    if (k == 0) result.push_back(startIndex);
+    while (!q.empty()) {
+        const NodeRecord* current{q.front()};
+        q.pop();
+        if (k != 0 && dist[current->index] >= k) break;
 
-void Graph::printEdges() const {
-    for (const EdgeRecord& edge : mEdgesMaster) {
-        std::cout << edge.from->index << ' ' << edge.to->index;
-        if (mIsWeighted) std::cout << ' ' << edge.weight;
-        std::cout << '\n';
-    }
-}
-
-void Graph::printAdjacencyList() const {
-    std::cout << "Adjacency List:\n";
-    for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
-        std::cout << "Node " << i << " adjacent nodes:";
-        auto node{getNode(i)};
-        for (const EdgeRecord* outEdge : node->outEdges) {
-            const NodeRecord* outNode{outEdge->other(node)};
-            std::cout << " " << outNode->index;
-            if (mIsWeighted) std::cout << "(" << outEdge->weight << ")";
+        for (const EdgeRecord* outEdge : current->outEdges) {
+            const NodeRecord* nextNode{outEdge->other(current)};
+            if (dist[nextNode->index] == SENTINEL) {
+                dist[nextNode->index] = dist[current->index] + 1;
+                q.push(nextNode);
+                if (k == 0 || dist[nextNode->index] == k) result.push_back(nextNode->index);
+            }
         }
-
-        std::cout << "\n";
     }
+    return result;
 }
 
-void Graph::printIncidenceMatrix() const {
+std::size_t Graph::getDegreeHelper(std::size_t index, Connection mode) const {
+    if (mode == Connection::Mutual && mIsDirected) throw std::domain_error("graph is directed, use getInDegree() or getOutDegree()");
+    if (mode != Connection::Mutual && !mIsDirected) throw std::domain_error("graph is undirected, use getDegree()");
     buildIncidenceMatrix();
 
-    std::cout << "Incidence Matrix:\n";
-    for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
-        for (std::size_t j{0}; j < mEdgesMaster.size(); ++j) {
-            const Connection c{mIncidenceMatrix[i][j]};
-            const Weight w{mIsWeighted ? mEdgesMaster[j].weight : 1};
-            std::cout << (c == Connection::Mutual ? w : static_cast<Weight>(c) * w) << " ";
-        }
-        std::cout << "\n";
-    }
-}
+    std::size_t degree{0};
 
-void Graph::printAdjacencyMatrix() const {
-    buildAdjacencyMatrix();
-
-    std::cout << "Adjacency Matrix:\n";
-    for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
-        for (std::size_t j{0}; j < mNodesMaster.size(); ++j) {
-            std::cout << mAdjacencyMatrix[i][j] << " ";
-        }
-        std::cout << "\n";
+    for (std::size_t j{0}; j < mEdgesMaster.size(); ++j) {
+        if (mIncidenceMatrix.at(index)[j] == mode) ++degree;
     }
-}
 
-void Graph::printDFS(std::size_t startIndex) const {
-    std::cout << "DFS traversal from node " << startIndex << ":";
-    for (auto index : getDFS(startIndex)) {
-        std::cout << " " << index;
-    }
-    std::cout << "\n";
-}
-
-void Graph::printBFS(std::size_t startIndex) const {
-    std::cout << "BFS traversal from node " << startIndex << ":";
-    for (auto index : getBFS(startIndex)) {
-        std::cout << " " << index;
-    }
-    std::cout << "\n";
+    return degree;
 }

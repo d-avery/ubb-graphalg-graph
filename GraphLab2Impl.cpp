@@ -7,6 +7,81 @@ Graph class implementation, Lab 2: directed graphs + traversal
 #include <stack>
 #include "Graph.h"
 
+std::vector<std::size_t> Graph::getKthOrderNeighbors(std::size_t startIndex, std::size_t k) const {
+    if (k == 0) return getNode(startIndex) ? std::vector{startIndex} : std::vector<std::size_t>();
+    return bfsHelper(startIndex, k);
+}
+
+bool Graph::isConnected() const {
+    if (!mIsConnected.has_value()) {
+        std::vector<bool> visited(mNodesMaster.size(), false);
+        std::vector<std::size_t> dfsWeakOrder;
+        dfsWeakHelper(getNode(0), visited, dfsWeakOrder);
+        mIsConnected = dfsWeakOrder.size() == mNodesMaster.size();
+    }
+    return mIsConnected.value();
+}
+
+bool Graph::hasCycle() const {
+    if (!isConnected()) throw std::domain_error("graph is disconnected, hasCycle() works for connected graphs");
+
+    if (!mHasCycle.has_value()) {
+        if (!mIsDirected) {
+            std::vector<char> visited(mNodesMaster.size(), false);
+            for (const NodeRecord& node : mNodesMaster) {
+                if (!visited[node.index] && dfsUndirectedCycleHelper(&node, nullptr, visited)) mHasCycle = true;
+            }
+            mHasCycle = false;
+        } else {
+            std::vector marks(mNodesMaster.size(), NodeVisitStatus::Unvisited);
+            std::vector<std::size_t> order;
+
+            for (const NodeRecord& node : mNodesMaster) {
+                if (marks[node.index] == NodeVisitStatus::Unvisited && dfsCycleHelper(&node, marks, order)) mHasCycle = true;
+            }
+            mHasCycle = false;
+        }
+    }
+
+    return mHasCycle.value();
+}
+
+std::vector<std::size_t> Graph::getTopologicalOrder() const {
+    if (!mIsDirected) throw std::domain_error("graph is undirected, getTopologicalOrder() works for directed graphs");
+
+    std::vector marks(mNodesMaster.size(), NodeVisitStatus::Unvisited);
+    std::vector<std::size_t> order;
+
+    for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
+        const NodeRecord* node{getNode(i)};
+        if (marks[node->index] == NodeVisitStatus::Unvisited && dfsCycleHelper(node, marks, order)) {
+            throw std::domain_error("graph has cycle(s), getTopologicalOrder() works for cycle-less graphs");
+        }
+    }
+
+    std::ranges::reverse(order);
+
+    return order;
+}
+
+std::vector<std::vector<std::size_t>> Graph::getTarjanStrongConnect() const {
+    if (!mIsDirected) throw std::domain_error("graph is undirected, getTarjanStrongConnect() works for directed graphs");
+    std::vector<std::vector<std::size_t>> components;
+    std::vector nodeEntryTime(mNodesMaster.size(), SENTINEL);
+    std::vector nodeLowEntryTime(mNodesMaster.size(), SENTINEL);
+    std::stack<std::size_t> stack;
+    std::vector<char> onStack(mNodesMaster.size(), false);
+    std::size_t time{0};
+
+    for (const NodeRecord& node : mNodesMaster) {
+        if (nodeEntryTime[node.index] == SENTINEL) {
+            dfsSCCHelper(&node, components, stack, onStack, time, nodeEntryTime, nodeLowEntryTime);
+        }
+    }
+
+    return components;
+}
+
 void Graph::dfsWeakHelper(const NodeRecord* node, std::vector<bool>& visited, std::vector<std::size_t>& dfsWeakOrder) {
     visited[node->index] = true;
     dfsWeakOrder.push_back(node->index);
@@ -61,72 +136,4 @@ void Graph::dfsSCCHelper(const NodeRecord* currNode, std::vector<std::vector<std
             stack.pop();
         }
     }
-}
-
-std::vector<std::size_t> Graph::getKthOrderNeighbors(std::size_t startIndex, std::size_t k) const {
-    if (k == 0) return getNode(startIndex) ? std::vector{startIndex} : std::vector<std::size_t>();
-    return bfsHelper(startIndex, k);
-}
-
-std::vector<std::vector<std::size_t>> Graph::getTarjanStrongConnect() const {
-    if (!mIsDirected) throw std::domain_error("graph is undirected, getTarjanStrongConnect() works for directed graphs");
-    std::vector<std::vector<std::size_t>> components;
-    std::vector nodeEntryTime(mNodesMaster.size(), SENTINEL);
-    std::vector nodeLowEntryTime(mNodesMaster.size(), SENTINEL);
-    std::stack<std::size_t> stack;
-    std::vector<char> onStack(mNodesMaster.size(), false);
-    std::size_t time{0};
-
-    for (const NodeRecord& node : mNodesMaster) {
-        if (nodeEntryTime[node.index] == SENTINEL) {
-            dfsSCCHelper(&node, components, stack, onStack, time, nodeEntryTime, nodeLowEntryTime);
-        }
-    }
-
-    return components;
-}
-
-bool Graph::isConnected() const {
-    if (!mIsConnected.has_value()) {
-        std::vector<bool> visited(mNodesMaster.size(), false);
-        std::vector<std::size_t> dfsWeakOrder;
-        dfsWeakHelper(getNode(0), visited, dfsWeakOrder);
-        mIsConnected = dfsWeakOrder.size() == mNodesMaster.size();
-    }
-    return mIsConnected.value();
-}
-
-bool Graph::hasCycle() const {
-    if (!mIsDirected) throw std::domain_error("graph is undirected, hasCycle() works for directed graphs");
-    if (!isConnected()) throw std::domain_error("graph is disconnected, hasCycle() works for connected graphs");
-
-    if (!mHasCycle.has_value()) {
-        std::vector marks(mNodesMaster.size(), NodeVisitStatus::Unvisited);
-        std::vector<std::size_t> order;
-
-        for (const NodeRecord& node : mNodesMaster) {
-            if (marks[node.index] == NodeVisitStatus::Unvisited && dfsCycleHelper(&node, marks, order)) mHasCycle = true;
-        }
-        mHasCycle = false;
-    }
-
-    return mHasCycle.value();
-}
-
-std::vector<std::size_t> Graph::getTopologicalOrder() const {
-    if (!mIsDirected) throw std::domain_error("graph is undirected, getTopologicalOrder() works for directed graphs");
-
-    std::vector marks(mNodesMaster.size(), NodeVisitStatus::Unvisited);
-    std::vector<std::size_t> order;
-
-    for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
-        const NodeRecord* node{getNode(i)};
-        if (marks[node->index] == NodeVisitStatus::Unvisited && dfsCycleHelper(node, marks, order)) {
-            throw std::domain_error("graph has cycle(s), getTopologicalOrder() works for cycle-less graphs");
-        }
-    }
-
-    std::ranges::reverse(order);
-
-    return order;
 }
