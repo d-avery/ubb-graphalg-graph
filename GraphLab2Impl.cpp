@@ -22,8 +22,12 @@ bool Graph::isConnected() const {
     return mIsConnected.value();
 }
 
+void Graph::requireConnected(const char* operation) const {
+    if (!isConnected()) throw std::domain_error(std::string(operation) + " works only with connected graphs");
+}
+
 bool Graph::hasCycle() const {
-    if (!isConnected()) throw std::domain_error("graph is disconnected, hasCycle() works for connected graphs");
+    requireConnected(__func__);
 
     if (!mHasCycle.has_value()) {
         bool cycle{false};
@@ -47,7 +51,7 @@ bool Graph::hasCycle() const {
 }
 
 std::vector<std::size_t> Graph::getTopologicalOrder() const {
-    if (!mIsDirected) throw std::domain_error("graph is undirected, getTopologicalOrder() works for directed graphs");
+    requireDirected(__func__);
 
     std::vector marks(mNodesMaster.size(), NodeVisitStatus::Unvisited);
     std::vector<std::size_t> order;
@@ -65,7 +69,7 @@ std::vector<std::size_t> Graph::getTopologicalOrder() const {
 }
 
 std::vector<std::vector<std::size_t>> Graph::getTarjanStrongConnect() const {
-    if (!mIsDirected) throw std::domain_error("graph is undirected, getTarjanStrongConnect() works for directed graphs");
+    requireDirected(__func__);
     std::vector<std::vector<std::size_t>> components;
     std::vector nodeEntryTime(mNodesMaster.size(), SENTINEL);
     std::vector nodeLowEntryTime(mNodesMaster.size(), SENTINEL);

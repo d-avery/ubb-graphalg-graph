@@ -72,6 +72,8 @@ public:
     // if graph is directed, checks weak connectivity
     [[nodiscard]] bool isConnected() const;
 
+    void requireConnected(const char* operation) const;
+
     [[nodiscard]] bool hasCycle() const;
 
     [[nodiscard]] std::vector<std::size_t> getTopologicalOrder() const;
@@ -82,9 +84,9 @@ public:
     /// PUBLIC METHODS==================================================================
     /// LAB 3 START
 
-    [[nodiscard]] std::vector<Edge> getMSTKruskal() const;
+    [[nodiscard]] Graph getMSTKruskal() const;
 
-    [[nodiscard]] std::vector<Edge> getMSTPrim() const;
+    [[nodiscard]] Graph getMSTPrim() const;
 
     [[nodiscard]] std::vector<std::vector<std::size_t>> getShortestPathsDijkstra(std::size_t source) const;
 
@@ -109,6 +111,23 @@ public:
     std::vector<std::size_t> getLeaves() const; // "House of Leaves" -> looks inside -> can't leaves
 
     std::size_t getHeight() const;
+
+    std::vector<std::size_t> getPreorder() const;
+
+    std::vector<std::size_t> getInorder() const;
+
+    std::vector<std::size_t> getPostorder() const;
+
+    std::size_t getDiameter() const;
+
+    std::vector<std::size_t> getCenter() const;
+
+    std::vector<std::size_t> getPruferCode() const;
+
+    static Graph getTreeFromPruferCode(const std::vector<std::size_t>& pruferCode);
+
+    Graph getMSTBoruvka() const;
+
 private:
     static constexpr auto SENTINEL{std::numeric_limits<std::size_t>::max()};
     //static constexpr std::size_t ROOT{0};
@@ -191,6 +210,18 @@ private:
 
     std::size_t getDegreeHelper(std::size_t index, Connection mode) const;
 
+    // upgrades!!!
+    Graph buildSubgraph(const std::vector<const EdgeRecord*>& edges) const;
+
+    void requireDirected(const char* operation) const;
+
+    void requireUndirected(const char* operation) const;
+
+    void requireWeighted(const char* operation) const;
+
+    static void addEdge(ParsedGraph& parsed, std::size_t from, std::size_t to, Weight weight);
+    // upgrades end!!!
+
     /// LAB 1 END
     /// PRIVATE HELPERS=================================================================
     /// LAB 2 START
@@ -248,9 +279,17 @@ private:
     // only for undirected graphs
     static bool dfsUndirectedCycleHelper(const NodeRecord* node, const EdgeRecord* cameBy, std::vector<char>& visited);
 
-    void buildParentAndDepthArrays() const {
-        auto trash{getParentArray()};
-    }
+    void buildParentAndDepthArrays() const;
 
     std::size_t getTreeRoot() const;
+
+    void treeBfs(std::size_t source, std::vector<std::size_t>& dist, std::vector<std::size_t>* parent) const;
+
+    static void inorderHelper(const NodeRecord* node, const NodeRecord* parent, std::vector<std::size_t>& order);
+
+    static void postorderHelper(const NodeRecord* node, const NodeRecord* parent, std::vector<std::size_t>& order);
+
+    static void preorderHelper(const NodeRecord* node, const NodeRecord* parent, std::vector<std::size_t>& order);
+
+    void requireTree(const char* operation) const;
 };

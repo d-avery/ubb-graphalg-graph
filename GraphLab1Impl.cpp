@@ -41,6 +41,7 @@ std::vector<std::size_t> Graph::getEndpoints() const {
 }
 
 std::size_t Graph::getDegree(std::size_t index) const {
+    requireUndirected(__func__);
     return getDegreeHelper(index, Connection::Mutual);
 }
 
@@ -127,10 +128,12 @@ void Graph::printBFS(std::size_t startIndex) const {
 }
 
 std::size_t Graph::getInDegree(std::size_t index) const {
+    requireDirected(__func__);
     return getDegreeHelper(index, Connection::In);
 }
 
 std::size_t Graph::getOutDegree(std::size_t index) const {
+    requireDirected(__func__);
     return getDegreeHelper(index, Connection::Out);
 }
 
@@ -193,23 +196,51 @@ Graph::ParsedGraph Graph::parseFile(const std::string& filename) {
         if (from < 0 || to < 0 || from >= nodeCount || to >= nodeCount)
             fail("node labels must be between 0 and N-1");
 
-        NodeRecord& a{parsed.nodes[static_cast<std::size_t>(from)]};
-        NodeRecord& b{parsed.nodes[static_cast<std::size_t>(to)]};
-        parsed.edges.emplace_back(&a, &b, parsed.edges.size(), weight);
-
-        a.outEdges.push_back(&parsed.edges.back());
-        b.inEdges.push_back(&parsed.edges.back());
-        if (!parsed.isDirected && from != to) {
-            b.outEdges.push_back(&parsed.edges.back());
-            a.inEdges.push_back(&parsed.edges.back());
-        }
+        addEdge(parsed, static_cast<std::size_t>(from), static_cast<std::size_t>(to), weight);
     }
 
     return parsed;
 }
 
+void Graph::addEdge(ParsedGraph& parsed, std::size_t from, std::size_t to, Weight weight) {
+    NodeRecord& a{parsed.nodes[from]};
+    NodeRecord& b{parsed.nodes[to]};
+    parsed.edges.emplace_back(&a, &b, parsed.edges.size(), weight);
+
+    a.outEdges.push_back(&parsed.edges.back());
+    b.inEdges.push_back(&parsed.edges.back());
+    if (!parsed.isDirected && from != to) {
+        b.outEdges.push_back(&parsed.edges.back());
+        a.inEdges.push_back(&parsed.edges.back());
+    }
+}
+
 Graph::Graph(ParsedGraph&& parsed) : mIsDirected{parsed.isDirected}, mIsWeighted{parsed.isWeighted},
                                      mNodesMaster{std::move(parsed.nodes)}, mEdgesMaster{std::move(parsed.edges)} {}
+
+Graph Graph::buildSubgraph(const std::vector<const EdgeRecord*>& edges) const {
+    ParsedGraph parsed;
+    parsed.isDirected = mIsDirected;
+    parsed.isWeighted = mIsWeighted;
+    parsed.nodes.reserve(mNodesMaster.size());
+    for (std::size_t i{0}; i < mNodesMaster.size(); ++i) parsed.nodes.emplace_back(i);
+
+    for (const EdgeRecord* edge : edges) addEdge(parsed, edge->from->index, edge->to->index, edge->weight);
+
+    return Graph{std::move(parsed)};
+}
+
+void Graph::requireDirected(const char* operation) const {
+    if (!mIsDirected) throw std::domain_error(std::string(operation) + " works only with directed graphs");
+}
+
+void Graph::requireUndirected(const char* operation) const {
+    if (mIsDirected) throw std::domain_error(std::string(operation) + " works only with undirected graphs");
+}
+
+void Graph::requireWeighted(const char* operation) const {
+    if (!mIsWeighted) throw std::domain_error(std::string(operation) + " works only with weighted graphs");
+}
 
 void Graph::buildIncidenceMatrix() const {
     if (mHasIncidenceMatrix) return;
@@ -278,8 +309,6 @@ std::vector<std::size_t> Graph::bfsHelper(std::size_t startIndex, std::size_t k)
 }
 
 std::size_t Graph::getDegreeHelper(std::size_t index, Connection mode) const {
-    if (mode == Connection::Mutual && mIsDirected) throw std::domain_error("graph is directed, use getInDegree() or getOutDegree()");
-    if (mode != Connection::Mutual && !mIsDirected) throw std::domain_error("graph is undirected, use getDegree()");
     buildIncidenceMatrix();
 
     std::size_t degree{0};

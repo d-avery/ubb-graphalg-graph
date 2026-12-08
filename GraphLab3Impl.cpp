@@ -10,8 +10,11 @@ Graph class implementation, Lab 3: weighted graphs + MSTs + shortest paths
 #include "UnionFind.h"
 #include "Graph.h"
 
-std::vector<Graph::Edge> Graph::getMSTKruskal() const {
-    if (!isConnected() || mIsDirected || !mIsWeighted) throw std::domain_error("MST functions work only with connected, undirected and weighted graphs");
+Graph Graph::getMSTKruskal() const {
+    requireUndirected(__func__);
+    requireWeighted(__func__);
+    requireConnected(__func__);
+
     std::vector<const EdgeRecord*> sortedEdges;
     std::ranges::transform(mEdgesMaster, std::back_inserter(sortedEdges),
                            [](const EdgeRecord& edge) { return &edge; });
@@ -20,23 +23,26 @@ std::vector<Graph::Edge> Graph::getMSTKruskal() const {
     });
 
     UnionFind sets{mNodesMaster.size()};
-    std::vector<Edge> tree;
+    std::vector<const EdgeRecord*> tree;
 
     for (const EdgeRecord* edge : sortedEdges) {
         if (sets.unite(edge->from->index, edge->to->index)) {
-            tree.emplace_back(edge);
+            tree.push_back(edge);
             if (sets.componentCount() == 1) break;
         }
     }
 
-    return tree;
+    return buildSubgraph(tree);
 }
 
-std::vector<Graph::Edge> Graph::getMSTPrim() const {
-    if (!isConnected() || mIsDirected || !mIsWeighted) throw std::domain_error("MST functions work only with connected, undirected and weighted graphs");
+Graph Graph::getMSTPrim() const {
+    requireUndirected(__func__);
+    requireWeighted(__func__);
+    requireConnected(__func__);
+
     const NodeRecord* start{getNode(0)};
     std::vector<char> inTree(mNodesMaster.size(), false);
-    std::vector<Edge> tree;
+    std::vector<const EdgeRecord*> tree;
     std::priority_queue<EdgeCandidate, std::vector<EdgeCandidate>, EdgeCandidate> candidates;
 
     auto visit{
@@ -56,17 +62,17 @@ std::vector<Graph::Edge> Graph::getMSTPrim() const {
         auto [weight, target, edge]{candidates.top()};
         candidates.pop();
         if (inTree[target->index]) continue;
-        tree.emplace_back(edge);
+        tree.push_back(edge);
         visit(target);
     }
 
-    return tree;
+    return buildSubgraph(tree);
 }
 
 std::vector<std::vector<std::size_t>> Graph::getShortestPathsDijkstra(std::size_t source) const {
     const NodeRecord* startNode{getNode(source)};
     if (!startNode) throw std::out_of_range("node does not exist");
-    if (!mIsWeighted) throw std::domain_error("graph must be weighted");
+    requireWeighted(__func__);
     if (std::ranges::any_of(mEdgesMaster, [](const EdgeRecord& edge) { return edge.weight < 0; })) {
         throw std::domain_error("all edges must have non-negative weights");
     }
@@ -77,7 +83,8 @@ std::vector<std::vector<std::size_t>> Graph::getShortestPathsDijkstra(std::size_
 std::vector<std::vector<std::size_t>> Graph::getShortestPathsBellmanFord(std::size_t source) const {
     const NodeRecord* startNode{getNode(source)};
     if (!startNode) throw std::out_of_range("node does not exist");
-    if (!mIsDirected || !mIsWeighted) throw std::domain_error("Bellman-Ford works only with directed and weighted graphs");
+    requireDirected(__func__);
+    requireWeighted(__func__);
 
     const std::size_t nodeCount{mNodesMaster.size()};
     std::vector<Weight> distance(nodeCount, INF);
@@ -108,7 +115,8 @@ std::vector<std::vector<std::size_t>> Graph::getShortestPathsBellmanFord(std::si
 }
 
 std::vector<std::vector<std::vector<std::size_t>>> Graph::getAllPairsShortestPathsJohnson() const {
-    if (!mIsDirected || !mIsWeighted) throw std::domain_error("Johnson's algorithm works only with directed and weighted graphs");
+    requireDirected(__func__);
+    requireWeighted(__func__);
 
     const std::size_t nodeCount{mNodesMaster.size()};
     const std::size_t virtualSource{nodeCount};
@@ -161,7 +169,8 @@ std::vector<std::vector<std::vector<std::size_t>>> Graph::getAllPairsShortestPat
 }
 
 std::vector<std::vector<Graph::Weight>> Graph::getDistanceMatrixRoyFloydWarshall() const {
-    if (!mIsDirected || !mIsWeighted) throw std::domain_error("Roy-Floyd-Warshall works only with directed and weighted graphs");
+    requireDirected(__func__);
+    requireWeighted(__func__);
 
     const std::size_t nodeCount{mNodesMaster.size()};
     std::vector<std::vector<Weight>> dist(nodeCount, std::vector<Weight>(nodeCount, INF));
