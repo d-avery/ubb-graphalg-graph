@@ -22,8 +22,8 @@ void Graph::buildIncidenceMatrix() const {
     mIncidenceMatrix.assign(mNodesMaster.size(), std::vector(mEdgesMaster.size(), Connection::Disconnected));
 
     for (const EdgeRecord& edge : mEdgesMaster) {
-        mIncidenceMatrix[edge.from->index][edge.index] = isDirected ? Connection::Out : Connection::Mutual;
-        mIncidenceMatrix[edge.to->index][edge.index] = isDirected ? Connection::In : Connection::Mutual;
+        mIncidenceMatrix[edge.from->index][edge.index] = mIsDirected ? Connection::Out : Connection::Mutual;
+        mIncidenceMatrix[edge.to->index][edge.index] = mIsDirected ? Connection::In : Connection::Mutual;
     }
 
     mHasIncidenceMatrix = true;
@@ -36,7 +36,7 @@ void Graph::buildAdjacencyMatrix() const {
 
     for (const EdgeRecord& edge : mEdgesMaster) {
         mAdjacencyMatrix[edge.from->index][edge.to->index] = edge.weight;
-        if (!isDirected) mAdjacencyMatrix[edge.to->index][edge.from->index] = edge.weight;
+        if (!mIsDirected) mAdjacencyMatrix[edge.to->index][edge.from->index] = edge.weight;
     }
 
     mHasAdjacencyMatrix = true;
@@ -84,8 +84,8 @@ std::vector<std::size_t> Graph::bfsHelper(std::size_t startIndex, std::size_t k)
 }
 
 std::size_t Graph::getDegreeHelper(std::size_t index, Connection mode) const {
-    if (mode == Connection::Mutual && isDirected) throw std::domain_error("graph is directed, use getInDegree() or getOutDegree()");
-    if (mode != Connection::Mutual && !isDirected) throw std::domain_error("graph is undirected, use getDegree()");
+    if (mode == Connection::Mutual && mIsDirected) throw std::domain_error("graph is directed, use getInDegree() or getOutDegree()");
+    if (mode != Connection::Mutual && !mIsDirected) throw std::domain_error("graph is undirected, use getDegree()");
     buildIncidenceMatrix();
 
     std::size_t degree{0};
@@ -167,7 +167,7 @@ Graph::ParsedGraph Graph::parseFile(const std::string& filename) {
     return parsed;
 }
 
-Graph::Graph(ParsedGraph&& parsed) : isDirected{parsed.isDirected}, isWeighted{parsed.isWeighted},
+Graph::Graph(ParsedGraph&& parsed) : mIsDirected{parsed.isDirected}, mIsWeighted{parsed.isWeighted},
                                      mNodesMaster{std::move(parsed.nodes)}, mEdgesMaster{std::move(parsed.edges)} {}
 
 Graph::Graph(const std::string& filename) : Graph(parseFile(filename)) {}
@@ -229,7 +229,7 @@ std::vector<std::size_t> Graph::getBFS(std::size_t startIndex) const {
 void Graph::printEdges() const {
     for (const EdgeRecord& edge : mEdgesMaster) {
         std::cout << edge.from->index << ' ' << edge.to->index;
-        if (isWeighted) std::cout << ' ' << edge.weight;
+        if (mIsWeighted) std::cout << ' ' << edge.weight;
         std::cout << '\n';
     }
 }
@@ -242,7 +242,7 @@ void Graph::printAdjacencyList() const {
         for (const EdgeRecord* outEdge : node->outEdges) {
             const NodeRecord* outNode{outEdge->other(node)};
             std::cout << " " << outNode->index;
-            if (isWeighted) std::cout << "(" << outEdge->weight << ")";
+            if (mIsWeighted) std::cout << "(" << outEdge->weight << ")";
         }
 
         std::cout << "\n";
@@ -256,7 +256,7 @@ void Graph::printIncidenceMatrix() const {
     for (std::size_t i{0}; i < mNodesMaster.size(); ++i) {
         for (std::size_t j{0}; j < mEdgesMaster.size(); ++j) {
             const Connection c{mIncidenceMatrix[i][j]};
-            const Weight w{isWeighted ? mEdgesMaster[j].weight : 1};
+            const Weight w{mIsWeighted ? mEdgesMaster[j].weight : 1};
             std::cout << (c == Connection::Mutual ? w : static_cast<Weight>(c) * w) << " ";
         }
         std::cout << "\n";

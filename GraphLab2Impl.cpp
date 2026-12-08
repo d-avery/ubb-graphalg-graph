@@ -69,7 +69,7 @@ std::vector<std::size_t> Graph::getKthOrderNeighbors(std::size_t startIndex, std
 }
 
 std::vector<std::vector<std::size_t>> Graph::getTarjanStrongConnect() const {
-    if (!isDirected) throw std::domain_error("graph is undirected, getTarjanStrongConnect() works for directed graphs");
+    if (!mIsDirected) throw std::domain_error("graph is undirected, getTarjanStrongConnect() works for directed graphs");
     std::vector<std::vector<std::size_t>> components;
     std::vector nodeEntryTime(mNodesMaster.size(), SENTINEL);
     std::vector nodeLowEntryTime(mNodesMaster.size(), SENTINEL);
@@ -87,28 +87,34 @@ std::vector<std::vector<std::size_t>> Graph::getTarjanStrongConnect() const {
 }
 
 bool Graph::isConnected() const {
-    std::vector<bool> visited(mNodesMaster.size(), false);
-    std::vector<std::size_t> dfsWeakOrder;
-    dfsWeakHelper(getNode(0), visited, dfsWeakOrder);
-    return dfsWeakOrder.size() == mNodesMaster.size();
+    if (!mIsConnected.has_value()) {
+        std::vector<bool> visited(mNodesMaster.size(), false);
+        std::vector<std::size_t> dfsWeakOrder;
+        dfsWeakHelper(getNode(0), visited, dfsWeakOrder);
+        mIsConnected = dfsWeakOrder.size() == mNodesMaster.size();
+    }
+    return mIsConnected.value();
 }
 
 bool Graph::hasCycle() const {
-    if (!isDirected) throw std::domain_error("graph is undirected, hasCycle() works for directed graphs");
+    if (!mIsDirected) throw std::domain_error("graph is undirected, hasCycle() works for directed graphs");
     if (!isConnected()) throw std::domain_error("graph is disconnected, hasCycle() works for connected graphs");
 
-    std::vector marks(mNodesMaster.size(), NodeVisitStatus::Unvisited);
-    std::vector<std::size_t> order;
+    if (!mHasCycle.has_value()) {
+        std::vector marks(mNodesMaster.size(), NodeVisitStatus::Unvisited);
+        std::vector<std::size_t> order;
 
-    for (const NodeRecord& node : mNodesMaster) {
-        if (marks[node.index] == NodeVisitStatus::Unvisited && dfsCycleHelper(&node, marks, order)) return true;
+        for (const NodeRecord& node : mNodesMaster) {
+            if (marks[node.index] == NodeVisitStatus::Unvisited && dfsCycleHelper(&node, marks, order)) mHasCycle = true;
+        }
+        mHasCycle = false;
     }
 
-    return false;
+    return mHasCycle.value();
 }
 
 std::vector<std::size_t> Graph::getTopologicalOrder() const {
-    if (!isDirected) throw std::domain_error("graph is undirected, getTopologicalOrder() works for directed graphs");
+    if (!mIsDirected) throw std::domain_error("graph is undirected, getTopologicalOrder() works for directed graphs");
 
     std::vector marks(mNodesMaster.size(), NodeVisitStatus::Unvisited);
     std::vector<std::size_t> order;

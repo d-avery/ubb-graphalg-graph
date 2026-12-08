@@ -9,6 +9,7 @@ Graph.h
 #include <deque>
 #include <cassert>
 #include <limits>
+#include <optional>
 #include <stack>
 
 class Graph {
@@ -100,6 +101,10 @@ public:
     /// LAB 3 END
     /// PUBLIC METHODS==================================================================
     /// LAB 4 START
+
+    [[nodiscard]] bool isTree() const;
+
+    [[nodiscard]] std::vector<std::size_t> getParentArray() const;
 private:
     static constexpr auto SENTINEL{std::numeric_limits<std::size_t>::max()};
 
@@ -125,8 +130,11 @@ private:
         }
     };
 
-    const bool isDirected{false};
-    const bool isWeighted{false};
+    const bool mIsDirected{false};
+    const bool mIsWeighted{false};
+    mutable std::optional<bool> mIsConnected{std::nullopt};
+    mutable std::optional<bool> mHasCycle{std::nullopt};
+    mutable std::optional<bool> mIsTree{std::nullopt};
     const std::vector<NodeRecord> mNodesMaster{};
     const std::deque<EdgeRecord> mEdgesMaster{};
 
@@ -136,6 +144,9 @@ private:
         In           = 1,
         Mutual       = 2
     };
+
+    mutable std::vector<std::size_t> mParentArray{};
+    mutable bool mHasParentArray{false};
 
     mutable std::vector<std::vector<Connection>> mIncidenceMatrix{};
     mutable bool mHasIncidenceMatrix{false};
