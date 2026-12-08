@@ -1,4 +1,4 @@
-/* 
+/*
 Gadalean David, gdim2533, 521/1, GraphLab4Impl.cpp
 Graph class implementation, Lab 4: trees
 */
@@ -178,8 +178,8 @@ std::size_t Graph::getDiameter() const {
     requireTree(__func__);
 
     std::vector<std::size_t> dist;
-    treeBfs(getTreeRoot(), dist);
-    treeBfs(indexOfMax(dist), dist);
+    treeBfs(getTreeRoot(), dist, nullptr);
+    treeBfs(indexOfMax(dist), dist, nullptr);
 
     return std::ranges::max(dist);
 }
@@ -189,7 +189,7 @@ std::vector<std::size_t> Graph::getCenter() const {
 
     std::vector<std::size_t> dist;
     std::vector<std::size_t> parent;
-    treeBfs(getTreeRoot(), dist);
+    treeBfs(getTreeRoot(), dist, nullptr);
     treeBfs(indexOfMax(dist), dist, &parent);
 
     const std::size_t diameter{std::ranges::max(dist)};
