@@ -105,8 +105,13 @@ public:
     [[nodiscard]] bool isTree() const;
 
     [[nodiscard]] std::vector<std::size_t> getParentArray() const;
+
+    std::vector<std::size_t> getLeaves() const; // "House of Leaves" -> looks inside -> can't leaves
+
+    std::size_t getHeight() const;
 private:
     static constexpr auto SENTINEL{std::numeric_limits<std::size_t>::max()};
+    //static constexpr std::size_t ROOT{0};
 
     struct NodeRecord {
         std::size_t index{};
@@ -135,6 +140,7 @@ private:
     mutable std::optional<bool> mIsConnected{std::nullopt};
     mutable std::optional<bool> mHasCycle{std::nullopt};
     mutable std::optional<bool> mIsTree{std::nullopt};
+    mutable std::size_t mTreeRoot{SENTINEL};
     const std::vector<NodeRecord> mNodesMaster{};
     const std::deque<EdgeRecord> mEdgesMaster{};
 
@@ -145,8 +151,10 @@ private:
         Mutual       = 2
     };
 
+    mutable std::vector<std::size_t> mDepthArray{};
     mutable std::vector<std::size_t> mParentArray{};
-    mutable bool mHasParentArray{false};
+    mutable bool mHasParentAndDepthArrays{false};
+
 
     mutable std::vector<std::vector<Connection>> mIncidenceMatrix{};
     mutable bool mHasIncidenceMatrix{false};
@@ -239,4 +247,10 @@ private:
 
     // only for undirected graphs
     static bool dfsUndirectedCycleHelper(const NodeRecord* node, const EdgeRecord* cameBy, std::vector<char>& visited);
+
+    void buildParentAndDepthArrays() const {
+        auto trash{getParentArray()};
+    }
+
+    std::size_t getTreeRoot() const;
 };

@@ -26,21 +26,21 @@ bool Graph::hasCycle() const {
     if (!isConnected()) throw std::domain_error("graph is disconnected, hasCycle() works for connected graphs");
 
     if (!mHasCycle.has_value()) {
+        bool cycle{false};
         if (!mIsDirected) {
             std::vector<char> visited(mNodesMaster.size(), false);
             for (const NodeRecord& node : mNodesMaster) {
-                if (!visited[node.index] && dfsUndirectedCycleHelper(&node, nullptr, visited)) mHasCycle = true;
+                if (!visited[node.index] && dfsUndirectedCycleHelper(&node, nullptr, visited)) cycle = true;
             }
-            mHasCycle = false;
         } else {
             std::vector marks(mNodesMaster.size(), NodeVisitStatus::Unvisited);
             std::vector<std::size_t> order;
 
             for (const NodeRecord& node : mNodesMaster) {
-                if (marks[node.index] == NodeVisitStatus::Unvisited && dfsCycleHelper(&node, marks, order)) mHasCycle = true;
+                if (marks[node.index] == NodeVisitStatus::Unvisited && dfsCycleHelper(&node, marks, order)) cycle = true;
             }
-            mHasCycle = false;
         }
+        mHasCycle = cycle;
     }
 
     return mHasCycle.value();
