@@ -17,17 +17,6 @@ std::size_t indexOfMax(const std::vector<std::size_t>& values) {
 }
 }
 
-bool Graph::dfsUndirectedCycleHelper(const NodeRecord* node, const EdgeRecord* cameBy, std::vector<char>& visited) {
-    visited[node->index] = true;
-    for (const EdgeRecord* outEdge : node->outEdges) {
-        if (outEdge == cameBy) continue;
-        const NodeRecord* nextNode{outEdge->other(node)};
-        if (visited[nextNode->index]) return true;
-        if (dfsUndirectedCycleHelper(nextNode, outEdge, visited)) return true;
-    }
-    return false;
-}
-
 bool Graph::isTree() const {
     if (!mIsTree.has_value()) {
         mIsTree = isConnected() && !hasCycle() && mEdgesMaster.size() == mNodesMaster.size() - 1;
@@ -43,48 +32,6 @@ bool Graph::isTree() const {
         }
     }
     return mIsTree.value();
-}
-
-void Graph::requireTree(const char* operation) const {
-    if (!isTree()) throw std::domain_error(std::string(operation) + " works only with trees");
-}
-
-std::size_t Graph::getTreeRoot() const {
-    requireTree(__func__);
-    return mTreeRoot;
-}
-
-void Graph::treeBfs(std::size_t source, std::vector<std::size_t>& dist, std::vector<std::size_t>* parent) const {
-    dist.assign(mNodesMaster.size(), SENTINEL);
-    if (parent) parent->assign(mNodesMaster.size(), SENTINEL);
-    std::queue<const NodeRecord*> q;
-
-    dist[source] = 0;
-    q.push(getNode(source));
-
-    while (!q.empty()) {
-        const NodeRecord* current{q.front()};
-        q.pop();
-
-        for (const auto* list : {&current->outEdges, &current->inEdges}) {
-            for (const EdgeRecord* edge : *list) {
-                const NodeRecord* nextNode{edge->other(current)};
-                if (dist[nextNode->index] == SENTINEL) {
-                    dist[nextNode->index] = dist[current->index] + 1;
-                    if (parent) (*parent)[nextNode->index] = current->index;
-                    q.push(nextNode);
-                }
-            }
-        }
-    }
-}
-
-void Graph::buildParentAndDepthArrays() const {
-    if (mHasParentAndDepthArrays) return;
-
-    treeBfs(getTreeRoot(), mDepthArray, &mParentArray);
-
-    mHasParentAndDepthArrays = true;
 }
 
 std::vector<std::size_t> Graph::getParentArray() const {
@@ -115,36 +62,6 @@ std::size_t Graph::getHeight() const {
     buildParentAndDepthArrays();
 
     return std::ranges::max(mDepthArray);
-}
-
-void Graph::preorderHelper(const NodeRecord* node, const NodeRecord* parent, std::vector<std::size_t>& order) {
-    order.push_back(node->index);
-    for (const EdgeRecord* outEdge : node->outEdges) {
-        const NodeRecord* child{outEdge->other(node)};
-        if (child != parent) preorderHelper(child, node, order);
-    }
-}
-
-void Graph::inorderHelper(const NodeRecord* node, const NodeRecord* parent, std::vector<std::size_t>& order) {
-    bool placed{false};
-    for (const EdgeRecord* outEdge : node->outEdges) {
-        const NodeRecord* child{outEdge->other(node)};
-        if (child == parent) continue;
-        inorderHelper(child, node, order);
-        if (!placed) {
-            order.push_back(node->index);
-            placed = true;
-        }
-    }
-    if (!placed) order.push_back(node->index);
-}
-
-void Graph::postorderHelper(const NodeRecord* node, const NodeRecord* parent, std::vector<std::size_t>& order) {
-    for (const EdgeRecord* outEdge : node->outEdges) {
-        const NodeRecord* child{outEdge->other(node)};
-        if (child != parent) postorderHelper(child, node, order);
-    }
-    order.push_back(node->index);
 }
 
 std::vector<std::size_t> Graph::getPreorder() const {
@@ -178,8 +95,8 @@ std::size_t Graph::getDiameter() const {
     requireTree(__func__);
 
     std::vector<std::size_t> dist;
-    treeBfs(getTreeRoot(), dist, nullptr);
-    treeBfs(indexOfMax(dist), dist, nullptr);
+    treeBfs(getTreeRoot(), dist);
+    treeBfs(indexOfMax(dist), dist);
 
     return std::ranges::max(dist);
 }
@@ -189,7 +106,7 @@ std::vector<std::size_t> Graph::getCenter() const {
 
     std::vector<std::size_t> dist;
     std::vector<std::size_t> parent;
-    treeBfs(getTreeRoot(), dist, nullptr);
+    treeBfs(getTreeRoot(), dist);
     treeBfs(indexOfMax(dist), dist, &parent);
 
     const std::size_t diameter{std::ranges::max(dist)};
@@ -302,4 +219,87 @@ Graph Graph::getMSTBoruvka() const {
     }
 
     return buildSubgraph(forest);
+}
+
+bool Graph::dfsUndirectedCycleHelper(const NodeRecord* node, const EdgeRecord* cameBy, std::vector<char>& visited) {
+    visited[node->index] = true;
+    for (const EdgeRecord* outEdge : node->outEdges) {
+        if (outEdge == cameBy) continue;
+        const NodeRecord* nextNode{outEdge->other(node)};
+        if (visited[nextNode->index]) return true;
+        if (dfsUndirectedCycleHelper(nextNode, outEdge, visited)) return true;
+    }
+    return false;
+}
+
+void Graph::requireTree(const char* operation) const {
+    if (!isTree()) throw std::domain_error(std::string(operation) + " works only with trees");
+}
+
+std::size_t Graph::getTreeRoot() const {
+    requireTree(__func__);
+    return mTreeRoot;
+}
+
+void Graph::treeBfs(std::size_t source, std::vector<std::size_t>& dist, std::vector<std::size_t>* parent) const {
+    dist.assign(mNodesMaster.size(), SENTINEL);
+    if (parent) parent->assign(mNodesMaster.size(), SENTINEL);
+    std::queue<const NodeRecord*> q;
+
+    dist[source] = 0;
+    q.push(getNode(source));
+
+    while (!q.empty()) {
+        const NodeRecord* current{q.front()};
+        q.pop();
+
+        for (const auto* list : {&current->outEdges, &current->inEdges}) {
+            for (const EdgeRecord* edge : *list) {
+                const NodeRecord* nextNode{edge->other(current)};
+                if (dist[nextNode->index] == SENTINEL) {
+                    dist[nextNode->index] = dist[current->index] + 1;
+                    if (parent) (*parent)[nextNode->index] = current->index;
+                    q.push(nextNode);
+                }
+            }
+        }
+    }
+}
+
+void Graph::buildParentAndDepthArrays() const {
+    if (mHasParentAndDepthArrays) return;
+
+    treeBfs(getTreeRoot(), mDepthArray, &mParentArray);
+
+    mHasParentAndDepthArrays = true;
+}
+
+void Graph::preorderHelper(const NodeRecord* node, const NodeRecord* parent, std::vector<std::size_t>& order) {
+    order.push_back(node->index);
+    for (const EdgeRecord* outEdge : node->outEdges) {
+        const NodeRecord* child{outEdge->other(node)};
+        if (child != parent) preorderHelper(child, node, order);
+    }
+}
+
+void Graph::inorderHelper(const NodeRecord* node, const NodeRecord* parent, std::vector<std::size_t>& order) {
+    bool placed{false};
+    for (const EdgeRecord* outEdge : node->outEdges) {
+        const NodeRecord* child{outEdge->other(node)};
+        if (child == parent) continue;
+        inorderHelper(child, node, order);
+        if (!placed) {
+            order.push_back(node->index);
+            placed = true;
+        }
+    }
+    if (!placed) order.push_back(node->index);
+}
+
+void Graph::postorderHelper(const NodeRecord* node, const NodeRecord* parent, std::vector<std::size_t>& order) {
+    for (const EdgeRecord* outEdge : node->outEdges) {
+        const NodeRecord* child{outEdge->other(node)};
+        if (child != parent) postorderHelper(child, node, order);
+    }
+    order.push_back(node->index);
 }

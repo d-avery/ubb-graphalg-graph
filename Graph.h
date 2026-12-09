@@ -18,16 +18,6 @@ public:
     using Weight = long long;
     static constexpr auto INF{std::numeric_limits<Weight>::max()};
 
-    // public edge struct for returning by getters
-    struct Edge {
-        std::size_t from;
-        std::size_t to;
-        Weight weight;
-
-        explicit Edge(const EdgeRecord* edgeRecord)
-            : from{edgeRecord->from->index}, to{edgeRecord->to->index}, weight{edgeRecord->weight} {}
-    };
-
     ///
     /// PUBLIC METHODS==================================================================
     /// LAB 1 START
@@ -72,8 +62,6 @@ public:
     // if graph is directed, checks weak connectivity
     [[nodiscard]] bool isConnected() const;
 
-    void requireConnected(const char* operation) const;
-
     [[nodiscard]] bool hasCycle() const;
 
     [[nodiscard]] std::vector<std::size_t> getTopologicalOrder() const;
@@ -108,26 +96,27 @@ public:
 
     [[nodiscard]] std::vector<std::size_t> getParentArray() const;
 
-    std::vector<std::size_t> getLeaves() const; // "House of Leaves" -> looks inside -> can't leaves
+    [[nodiscard]] std::vector<std::size_t> getLeaves() const; // "House of Leaves" -> looks inside -> can't leaves
 
-    std::size_t getHeight() const;
+    [[nodiscard]] std::size_t getHeight() const;
 
-    std::vector<std::size_t> getPreorder() const;
+    [[nodiscard]] std::vector<std::size_t> getPreorder() const;
 
-    std::vector<std::size_t> getInorder() const;
+    // if not binary tree, gets first child's subtree, the node, then the other subtrees
+    [[nodiscard]] std::vector<std::size_t> getInorder() const;
 
-    std::vector<std::size_t> getPostorder() const;
+    [[nodiscard]] std::vector<std::size_t> getPostorder() const;
 
-    std::size_t getDiameter() const;
+    [[nodiscard]] std::size_t getDiameter() const;
 
-    std::vector<std::size_t> getCenter() const;
+    [[nodiscard]] std::vector<std::size_t> getCenter() const;
 
-    std::vector<std::size_t> getPruferCode() const;
+    [[nodiscard]] std::vector<std::size_t> getPruferCode() const;
 
-    static Graph getTreeFromPruferCode(const std::vector<std::size_t>& pruferCode);
+    [[nodiscard]] static Graph getTreeFromPruferCode(const std::vector<std::size_t>& pruferCode);
 
-    Graph getMSTBoruvka() const;
-
+    // minimum spanning forest
+    [[nodiscard]] Graph getMSTBoruvka() const;
 private:
     static constexpr auto SENTINEL{std::numeric_limits<std::size_t>::max()};
     //static constexpr std::size_t ROOT{0};
@@ -198,6 +187,17 @@ private:
 
     explicit Graph(ParsedGraph&& parsed);
 
+    static void addEdge(ParsedGraph& parsed, std::size_t from, std::size_t to, Weight weight);
+
+    // makes new graph with the same nodes and flags containing only the given edges of this graph
+    Graph buildSubgraph(const std::vector<const EdgeRecord*>& edges) const;
+
+    void requireDirected(const char* operation) const;
+
+    void requireUndirected(const char* operation) const;
+
+    void requireWeighted(const char* operation) const;
+
     void buildIncidenceMatrix() const;
 
     void buildAdjacencyMatrix() const;
@@ -209,18 +209,6 @@ private:
     std::vector<std::size_t> bfsHelper(std::size_t startIndex, std::size_t k = 0) const;
 
     std::size_t getDegreeHelper(std::size_t index, Connection mode) const;
-
-    // upgrades!!!
-    Graph buildSubgraph(const std::vector<const EdgeRecord*>& edges) const;
-
-    void requireDirected(const char* operation) const;
-
-    void requireUndirected(const char* operation) const;
-
-    void requireWeighted(const char* operation) const;
-
-    static void addEdge(ParsedGraph& parsed, std::size_t from, std::size_t to, Weight weight);
-    // upgrades end!!!
 
     /// LAB 1 END
     /// PRIVATE HELPERS=================================================================
@@ -242,6 +230,8 @@ private:
     static void dfsSCCHelper(const NodeRecord* currNode, std::vector<std::vector<std::size_t>>& components,
                              std::stack<std::size_t>& stack, std::vector<char>& onStack, std::size_t& time,
                              std::vector<std::size_t>& nodeEntryTime, std::vector<std::size_t>& nodeLowEntryTime); // and a partridge in a pear tree
+
+    void requireConnected(const char* operation) const;
 
     /// LAB 2 END
     /// PRIVATE HELPERS=================================================================
@@ -279,17 +269,18 @@ private:
     // only for undirected graphs
     static bool dfsUndirectedCycleHelper(const NodeRecord* node, const EdgeRecord* cameBy, std::vector<char>& visited);
 
-    void buildParentAndDepthArrays() const;
+    void requireTree(const char* operation) const;
 
     std::size_t getTreeRoot() const;
 
-    void treeBfs(std::size_t source, std::vector<std::size_t>& dist, std::vector<std::size_t>* parent) const;
+    // direction-ignoring BFS (so it works on directed trees too); unreached nodes keep SENTINEL
+    void treeBfs(std::size_t source, std::vector<std::size_t>& dist, std::vector<std::size_t>* parent = nullptr) const;
+
+    void buildParentAndDepthArrays() const;
+
+    static void preorderHelper(const NodeRecord* node, const NodeRecord* parent, std::vector<std::size_t>& order);
 
     static void inorderHelper(const NodeRecord* node, const NodeRecord* parent, std::vector<std::size_t>& order);
 
     static void postorderHelper(const NodeRecord* node, const NodeRecord* parent, std::vector<std::size_t>& order);
-
-    static void preorderHelper(const NodeRecord* node, const NodeRecord* parent, std::vector<std::size_t>& order);
-
-    void requireTree(const char* operation) const;
 };
